@@ -1,6 +1,7 @@
 'use server';
 
 import {revalidatePath} from "next/cache";
+import {OWNER_ONLY} from "@/lib/learn/copy/look";
 import SecondOpinion from "@/database/models/second-opinion.model";
 import {connectToDatabase} from "@/database/mongoose";
 import {getOwnerUserId} from "@/lib/auth/session";
@@ -31,7 +32,7 @@ const MIN_PASTED_CHARS = 40;
 export const requestSecondOpinion = async (): Promise<ActionResult> => {
     try {
         const userId = await getOwnerUserId();
-        if (!userId) return {success: false, message: 'Not authenticated'};
+        if (!userId) return {success: false, message: OWNER_ONLY};
         if (!isSecondOpinionConfigured()) {
             return {success: false, message: 'No API key set — use the Max-plan options below instead'};
         }
@@ -81,7 +82,7 @@ export const requestSecondOpinion = async (): Promise<ActionResult> => {
 export const getSecondOpinionPrompt = async (): Promise<{success: boolean; prompt?: string; message?: string}> => {
     try {
         const userId = await getOwnerUserId();
-        if (!userId) return {success: false, message: 'Not authenticated'};
+        if (!userId) return {success: false, message: OWNER_ONLY};
 
         const context = await gatherOpinionContext();
         if (!Array.isArray(context.narratives) || context.narratives.length === 0) {
@@ -99,7 +100,7 @@ export const getSecondOpinionPrompt = async (): Promise<{success: boolean; promp
 export const saveManualSecondOpinion = async (opinionMd: string): Promise<ActionResult> => {
     try {
         const userId = await getOwnerUserId();
-        if (!userId) return {success: false, message: 'Not authenticated'};
+        if (!userId) return {success: false, message: OWNER_ONLY};
 
         const text = (opinionMd || '').trim();
         if (text.length < MIN_PASTED_CHARS) return {success: false, message: 'That looks too short to be an opinion'};

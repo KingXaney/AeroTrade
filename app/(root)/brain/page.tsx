@@ -21,6 +21,7 @@ import {getNavigatorSignalCheck} from "@/lib/navigator/signal-store";
 import SystemStatus from "@/components/jobs/SystemStatus";
 import LimitsPanel from "@/components/limits/LimitsPanel";
 import {getLimitsView} from "@/lib/limits/store";
+import {isVisitor} from "@/lib/visitor/visitor";
 import Panel from "@/components/primitives/Panel";
 import PageTitle from "@/components/primitives/PageTitle";
 import SectionHeading from "@/components/primitives/SectionHeading";
@@ -127,8 +128,9 @@ const NavigatorView = async ({userId}: {userId: string}) => {
                 </Panel>
             </div>
 
-            {/* Claude's critique of the brain's current picture */}
-            <SecondOpinionCard configured={isSecondOpinionConfigured()} opinion={secondOpinion} />
+            {/* Claude's critique of the brain's current picture. Each reader's own, asked for with their
+                own press, so a visitor (lib/visitor/visitor.ts) has none to read and nothing to ask. */}
+            {!isVisitor(userId) && <SecondOpinionCard configured={isSecondOpinionConfigured()} opinion={secondOpinion} />}
 
             {/* Each term against what followed (research log R1) */}
             <NavigatorSignalCheck view={signalCheck} />

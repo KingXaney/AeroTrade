@@ -5,9 +5,10 @@ import {describe, expect, it} from 'vitest';
 import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {findBanned} from '@/lib/learn/banned';
-import {LANDING_BALANCE, LANDING_COPY} from '@/lib/learn/copy/landing';
+import {LANDING_COPY, LANDING_INSIDE} from '@/lib/learn/copy/landing';
 import {GLOSSARY_KEYS} from '@/lib/learn/glossary';
 import {glossaryKeysFor} from '@/lib/learn/where';
+import {NAV_SECTIONS} from '@/lib/shell/navigation';
 import {PALETTE_IDS} from '@/lib/theme/palettes';
 import {DEFAULT_TOPIC_NAMES} from '@/lib/topics/starters';
 
@@ -19,7 +20,8 @@ const strings = (value: unknown): string[] => {
 };
 
 describe('LANDING_COPY', () => {
-    const all = strings(LANDING_COPY);
+    const account = strings(LANDING_COPY);
+    const all = [...account, ...strings(LANDING_INSIDE)];
 
     it('never advises, in any line', () => {
         expect(all.length).toBeGreaterThan(30);
@@ -38,7 +40,6 @@ describe('LANDING_COPY', () => {
     });
 
     it('takes its numbers from the constants the app uses', () => {
-        expect(LANDING_BALANCE).toBe('$100,000.00');
         expect(LANDING_COPY.subtitle).toContain('$100,000');
         const news = LANDING_COPY.pillars.find((p) => p.id === 'news');
         expect(news?.points[0]).toContain(`${DEFAULT_TOPIC_NAMES.length} topics`);
@@ -75,10 +76,26 @@ describe('LANDING_COPY', () => {
     // The strategies, both brains (the AI Navigator and its narratives among them), the trading
     // agent world and the lab are the owner's alone (lib/lab/owner.ts): a new account has no way
     // to open them, so the front door and the auth pages' right column never name them.
-    it('describes only what every account can open', () => {
-        for (const text of all) {
+    it('describes only what every account can open, outside the screens', () => {
+        for (const text of account) {
             expect(text, text).not.toMatch(/\bstrateg(y|ies)\b|\bnavigator\b|\bnarratives?\b|\bbrains?\b|\bagent world\b|\blab\b|\bpickers?\b/i);
         }
+    });
+
+    // The screens show what "Take a look" opens, which is everything, so the page says which parts a
+    // free account does not have: nobody should sign up for a page they will not be given.
+    it('says which screens a free account does not have', () => {
+        const owners = NAV_SECTIONS.flatMap((section) => section.pages.filter((page) => section.owner || page.owner).map((page) => page.href));
+        const shown = LANDING_INSIDE.cards.map((card) => card.href).filter((href) => owners.some((owner) => href.startsWith(owner)));
+        expect(shown).toEqual(['/strategies', '/brain', '/agent-world/office', '/learn']);
+        expect(LANDING_INSIDE.note).toMatch(/Strategies, the news brain, the agents’ office and the lab/);
+        expect(LANDING_INSIDE.note).toMatch(/a free account has the rest/);
+    });
+
+    it('offers the look round first, by the owner\'s name for it', () => {
+        expect(LANDING_COPY.look).toBe('Take a look');
+        expect(LANDING_COPY.lookNote).toMatch(/No sign-up/);
+        for (const text of all) expect(text, text).not.toMatch(/\bdemo\b/i);
     });
 
     it('says what every account has: its measure, its income, its topics, the games', () => {

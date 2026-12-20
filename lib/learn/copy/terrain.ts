@@ -18,6 +18,8 @@ export const TERRAIN_COPY = {
     // Under the canvas: the three axes. `days` is how many sessions the surface shows.
     caption: (days: number): string =>
         `Left to right, the last ${days} sessions. Front to back, lookbacks from 5 to 250 days. Height and colour, normalised momentum of SPY's total return.`,
+    // The front page's fold over the legend, the slice and the definitions.
+    howToRead: 'How to read this',
     hint: 'Drag to turn, hover a point for its date. Zoom with + and −, a pinch, or the wheel once you have grabbed the surface.',
     hintTouch: 'Tap a point for its date; + and − zoom.',
     zoomLabel: 'Zoom',

@@ -1,6 +1,6 @@
 import type {Metadata} from "next";
 import {requireUser} from "@/lib/auth/session";
-import {isLabOwner} from "@/lib/lab/owner";
+import {seesOwnerParts} from "@/lib/lab/owner";
 import {getTopicsPageView, MERGED_FEED_SIZE} from "@/lib/topics/page-store";
 import TopicsShell from "@/components/topics/TopicsShell";
 import AllTopicsHeader from "@/components/topics/AllTopicsHeader";
@@ -23,7 +23,7 @@ type TopicsPageProps = {searchParams: Promise<{edit?: string}>};
 const TopicsPage = async ({searchParams}: TopicsPageProps) => {
     const user = await requireUser();
     const {edit} = await searchParams;
-    const view = await getTopicsPageView(user.id, {manage: edit === '1', owner: isLabOwner(user.email)});
+    const view = await getTopicsPageView(user.id, {manage: edit === '1', owner: seesOwnerParts(user)});
 
     if (view.kind === 'empty') {
         return (

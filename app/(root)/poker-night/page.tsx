@@ -1,7 +1,7 @@
 import type {Metadata} from "next";
 import {headers} from "next/headers";
 import {redirect} from "next/navigation";
-import {getSessionUser} from "@/lib/auth/session";
+import {getReader} from "@/lib/auth/session";
 import {HANDS_COPY, POKER_NIGHT_COPY} from "@/lib/learn/copy/poker-night";
 import {pokerNightEnabled} from "@/lib/poker-night/env";
 import {HANDS_TERMS} from "@/lib/poker-night/hands-guide";
@@ -83,7 +83,7 @@ const HandsView = () => (
 
 const PokerNightPage = async ({searchParams}: PokerNightPageProps) => {
     // The signed-in gate, and the account's name: a reader with nothing saved sits as their first name.
-    const user = await getSessionUser();
+    const user = await getReader();
     if (!user) redirect('/sign-in');
     const params = await searchParams;
     const tab: TabId = isTab(params.tab) ? params.tab : 'play';

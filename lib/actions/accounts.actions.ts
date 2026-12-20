@@ -1,6 +1,7 @@
 'use server';
 
 import {revalidatePath} from "next/cache";
+import {SIGN_IN_NEEDED} from "@/lib/learn/copy/look";
 import PaperAccount from "@/database/models/paper-account.model";
 import {connectToDatabase} from "@/database/mongoose";
 import {MAX_PAPER_ACCOUNTS} from "@/lib/trading/config";
@@ -62,7 +63,7 @@ export const createPaperAccount = async (
 ): Promise<ActionResult & {accountId?: string}> => {
     try {
         const userId = await getCurrentUserId();
-        if (!userId) return {success: false, message: 'Not authenticated'};
+        if (!userId) return {success: false, message: SIGN_IN_NEEDED};
 
         const clean = validateName(name);
         if (!clean) return {success: false, message: `Name must be 1–${ACCOUNT_NAME_MAX_LENGTH} characters`};
@@ -119,7 +120,7 @@ export const createPaperAccount = async (
 export const renamePaperAccount = async ({accountId, name}: {accountId: string; name: string}): Promise<ActionResult> => {
     try {
         const userId = await getCurrentUserId();
-        if (!userId) return {success: false, message: 'Not authenticated'};
+        if (!userId) return {success: false, message: SIGN_IN_NEEDED};
 
         const clean = validateName(name);
         if (!clean) return {success: false, message: `Name must be 1–${ACCOUNT_NAME_MAX_LENGTH} characters`};
@@ -154,7 +155,7 @@ export const renamePaperAccount = async ({accountId, name}: {accountId: string; 
 export const resetPaperAccount = async (accountId: string, startingBalance?: number): Promise<ActionResult> => {
     try {
         const userId = await getCurrentUserId();
-        if (!userId) return {success: false, message: 'Not authenticated'};
+        if (!userId) return {success: false, message: SIGN_IN_NEEDED};
 
         const account = await getOwnedAccount(userId, accountId);
         if (!account) return {success: false, message: 'Account not found'};
@@ -178,7 +179,7 @@ export const resetPaperAccount = async (accountId: string, startingBalance?: num
 export const deletePaperAccount = async (accountId: string): Promise<ActionResult> => {
     try {
         const userId = await getCurrentUserId();
-        if (!userId) return {success: false, message: 'Not authenticated'};
+        if (!userId) return {success: false, message: SIGN_IN_NEEDED};
 
         const {deletedId, ...result} = await deleteOwnedAccount(userId, accountId);
         if (!deletedId) return result;

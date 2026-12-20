@@ -4,6 +4,7 @@
 // sentences describe the games; none says what to do with money. Held to the 'copy' tier of
 // lib/learn/banned.ts by lib/learn/__tests__/games-copy.test.ts.
 
+import {SIGN_IN_NEEDED} from "@/lib/learn/copy/look";
 import type {CellFamily, CellId} from "@/lib/games/arithmetic-cells";
 import type {PuzzleCategory, PuzzleDifficulty, PuzzleStatus} from "@/lib/games/types";
 import {shortDate} from "@/lib/learn/copy/portfolio";
@@ -108,7 +109,7 @@ export const PUZZLE_COPY = {
     closedEarlier: 'This puzzle was closed on the day it was the daily puzzle.',
     notToday: "That puzzle is no longer today's: it is in the archive now, and a solve there does not count toward the streak.",
     notShown: 'That puzzle has not been posted yet.',
-    notSignedIn: 'Not authenticated',
+    notSignedIn: SIGN_IN_NEEDED,
     notSaved: 'Could not save that just now — nothing was counted.',
     tooFast: 'That was a lot of answers in a minute. Wait a moment, then try again.',
     unit: (unit: string): string => unit,

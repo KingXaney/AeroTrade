@@ -19,7 +19,7 @@ feature's file in this folder; Shared, owner and the numbered invariants are in 
 the map is `docs/MAP.md`.
 
 - The owner's lab is `/learn` for the accounts `LAB_OWNER_EMAILS` names (`lib/lab/owner`:
-  `labOwnerEmails`, `isLabOwner`, `labEnabled` — import-free, unset means nobody). The page reads
+  `labOwnerEmails`, `isLabOwner`, `labEnabled` — pure, unset means nobody; `seesOwnerParts` adds a visitor, for what a page draws). The page reads
   the session through `getSessionUser` and renders `components/learn/LearnRedirect` for anyone
   else, which keeps a `#term` on its way to `/glossary` and otherwise goes to `/games`; a unit page
   (`/learn/units/[unit]`) redirects them on the server. One view at a time in the URL (`?view=`):

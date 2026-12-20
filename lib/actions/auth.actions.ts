@@ -21,6 +21,7 @@ import {
 import {FULL_NAME_INVALID_MESSAGE, passwordResetEmail, signUpName} from "@/lib/auth/validation";
 import {SIGN_UP_PROFILE_INVALID_MESSAGE, signUpProfile} from "@/lib/auth/sign-up-profile";
 import {seedDefaultTopics} from "@/lib/topics/seed";
+import {clearVisitorCookie} from "@/lib/visitor/cookie";
 import type {SignInFormData, SignUpFormData} from '@/lib/auth/types';
 
 // Better-auth throws APIError-shaped objects with body.message; fall back to .message or a generic string.
@@ -72,6 +73,8 @@ export const signUpWithEmail = async (input: SignUpFormData) => {
             }).catch((e) => console.error('Failed to queue welcome email', e))
         }
 
+        await clearVisitorCookie();
+
         // Never better-auth's response: it carries the raw session token, and whatever an
         // action returns is serialised to the browser. The session travels in its cookie only.
         return { success: true }
@@ -98,6 +101,7 @@ export const signInWithEmail = async (input: SignInFormData) => {
         }
 
         const response = await auth.api.signInEmail({ body: { email, password } })
+        await clearVisitorCookie();
         if (response?.user?.id) {
             await syncThemeCookieForUser(response.user.id).catch((e) => console.error('Theme cookie sync failed', e));
         }
@@ -152,6 +156,7 @@ export const signOut = async (): Promise<{ success: true } | { success: false; e
     try {
         await auth.api.signOut({ headers: await headers() });
         (await cookies()).delete(THEME_COOKIE);
+        await clearVisitorCookie();
         return { success: true }
     } catch (e) {
         console.error('Sign out failed', e)

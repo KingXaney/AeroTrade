@@ -1,6 +1,7 @@
 'use server';
 
 import {connectToDatabase} from "@/database/mongoose";
+import {OWNER_ONLY} from "@/lib/learn/copy/look";
 import UserPreferencesModel from "@/database/models/user-preferences.model";
 import {getOwnerUserId} from "@/lib/auth/session";
 import {unsetPreference, upsertPreferences} from "@/lib/settings/preferences-store";
@@ -16,7 +17,7 @@ type FollowResult = ActionResult & {followed?: string[]};
 
 export const followStrategy = async (slug: unknown): Promise<FollowResult> => {
     const userId = await getOwnerUserId();
-    if (!userId) return {success: false, message: 'Not authenticated'};
+    if (!userId) return {success: false, message: OWNER_ONLY};
     const def = typeof slug === 'string' ? strategyBySlug(slug) : undefined;
     if (!def) return {success: false, message: 'Unknown strategy'};
     try {
@@ -31,7 +32,7 @@ export const followStrategy = async (slug: unknown): Promise<FollowResult> => {
 
 export const unfollowStrategy = async (slug: unknown): Promise<FollowResult> => {
     const userId = await getOwnerUserId();
-    if (!userId) return {success: false, message: 'Not authenticated'};
+    if (!userId) return {success: false, message: OWNER_ONLY};
     const def = typeof slug === 'string' ? strategyBySlug(slug) : undefined;
     if (!def) return {success: false, message: 'Unknown strategy'};
     try {

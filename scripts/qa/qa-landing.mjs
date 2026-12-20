@@ -6,7 +6,8 @@
 // with the stand-in up the route prefers it: the surface equals the one the app's own modules build
 // from its rows (through jiti), the token travels in a header, and a second request asks it
 // nothing. Then the page: the 3D canvas named for a screen reader at the hero's own size, the tooltip
-// on hover, the camera presets and the flatten toggle, the legend and the 20-day slice, one "What
+// on hover, the camera presets and the flatten toggle, the legend and the 20-day slice under "How to
+// read this", one "What
 // these mean" with its three terms and no Ask links, the Tiingo credit, a theme repaint; then, signed
 // in, Home drawing the same surface as a strip with its Ask links, held by geometry — the accounts
 // first (the total on the first screen at 1440×900), the strip under them and above the topics, its
@@ -184,6 +185,9 @@ try {
         await canvas.count() === 1 && ariaLabel.startsWith('SPY momentum surface over the last 250 sessions')
         && ariaLabel.includes(`updated ${shortDate(shown.updated)}`) && /20-day momentum [-+]?\d\.\d\dσ\.$/.test(ariaLabel), ariaLabel);
     const box = page.locator('[data-landing-terrain]');
+    // The legend, the slice and the definitions are folded: the picture and its source lead.
+    check('…its reading folded under one line', await box.locator('[data-terrain-how][open]').count() === 0 && await box.locator('[data-terrain-how]').count() === 1);
+    await box.locator('[data-terrain-how] > summary').click();
     const text = (await box.innerText()).replace(/\n/g, ' ');
     check('…under the eyebrow, with the legend, the 20-day slice and the dated source line',
         /S&P 500 momentum/i.test(text) && await box.locator('[data-terrain-legend]').count() === 1
@@ -195,9 +199,9 @@ try {
         await credit.count() === 1 && /from Tiingo/.test(await credit.innerText())
         && await credit.locator('a[href="https://www.tiingo.com"][target="_blank"][rel~="noopener"]').count() === 1
         && /Data via Tiingo/.test(await credit.locator('a').innerText()));
-    check('…the page keeps its one h1, its sign-up button and the preview beside the steps',
+    check('…the page keeps its one h1, its sign-up button, its look-round and the steps',
         await page.locator('h1').count() === 1 && await page.locator('a[data-landing-cta][href="/sign-up"]').count() === 1
-        && await page.locator('[data-landing-preview]').count() === 1 && await page.locator('#landing-steps').count() === 1);
+        && await page.locator('a[data-landing-look][href="/look"]').count() === 2 && await page.locator('#landing-steps').count() === 1);
 
     // one "What these mean", three terms, no Ask links on a page without the chat
     const wtm = box.locator('[data-what-these-mean]');

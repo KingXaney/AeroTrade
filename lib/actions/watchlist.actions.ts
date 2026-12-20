@@ -1,6 +1,7 @@
 'use server';
 
 import {revalidatePath} from "next/cache";
+import {SIGN_IN_NEEDED} from "@/lib/learn/copy/look";
 import {connectToDatabase} from "@/database/mongoose";
 import Watchlist from "@/database/models/watchlist.model";
 import {getCurrentUserId} from "@/lib/auth/session";
@@ -16,7 +17,7 @@ export const addToWatchlist = async (
 ): Promise<{success: boolean; message?: string}> => {
     try {
         const userId = await getCurrentUserId();
-        if (!userId) return {success: false, message: 'Not authenticated'};
+        if (!userId) return {success: false, message: SIGN_IN_NEEDED};
 
         const ticker = symbol.trim().toUpperCase();
         if (!/^[A-Z0-9.\-]{1,12}$/.test(ticker)) return {success: false, message: 'Invalid symbol'};
@@ -46,7 +47,7 @@ export const removeFromWatchlist = async (
 ): Promise<{success: boolean; message?: string}> => {
     try {
         const userId = await getCurrentUserId();
-        if (!userId) return {success: false, message: 'Not authenticated'};
+        if (!userId) return {success: false, message: SIGN_IN_NEEDED};
 
         await connectToDatabase();
         await Watchlist.deleteOne({userId, symbol: symbol.toUpperCase()});

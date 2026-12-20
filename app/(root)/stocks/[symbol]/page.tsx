@@ -14,7 +14,7 @@ import RulesSee from "@/components/stocks/RulesSee";
 import {getCompanyProfile, getFinancials} from "@/lib/prices/finnhub";
 import {getSheetQuote} from "@/lib/prices/quote-store";
 import {requireUser} from "@/lib/auth/session";
-import {isLabOwner} from "@/lib/lab/owner";
+import {seesOwnerParts} from "@/lib/lab/owner";
 import {isInWatchlist} from "@/lib/stocks/watchlist-store";
 import {getTopicsForUser} from "@/lib/topics/store";
 import {readKeyNumbers} from "@/lib/stocks/key-numbers";
@@ -67,7 +67,7 @@ const StockDetailsPage = async ({params, searchParams}: StockDetailsPageProps) =
 
     // The strategies are the owner's alone (lib/lab/owner.ts): for anyone else none watches a symbol,
     // so the page reads no board and shows no "What the rules see".
-    const watching = isLabOwner(user.email) ? strategiesWatching(symbol) : [];
+    const watching = seesOwnerParts(user) ? strategiesWatching(symbol) : [];
     const [profile, quote, inWatchlist, topics, financials, boardRows] = await Promise.all([
         getCompanyProfile(symbol),
         getSheetQuote(symbol),

@@ -2,14 +2,16 @@ import type {Metadata} from "next";
 import {cache, Suspense} from "react";
 import Link from "next/link";
 import {redirect} from "next/navigation";
-import {getSessionUser} from "@/lib/auth/session";
+import {getReader} from "@/lib/auth/session";
 import {getHomeView} from "@/lib/home/page-store";
-import {isLabOwner} from "@/lib/lab/owner";
+import {seesOwnerParts} from "@/lib/lab/owner";
 import {getMomentumSurface} from "@/lib/landing/surface-store";
 import {getLearnFacts} from "@/lib/learn/facts-store";
 import {getTodaysLesson} from "@/lib/learn/lesson-store";
 import {deriveMoments} from "@/lib/learn/moments";
 import {HOME_COPY} from "@/lib/learn/copy/home";
+import {LOOK_COPY} from "@/lib/learn/copy/look";
+import {isVisitor} from "@/lib/visitor/visitor";
 import {NEWS_COPY} from "@/lib/learn/copy/news";
 import {TERRAIN_COPY, TERRAIN_TERMS} from "@/lib/learn/copy/terrain";
 import {pokerNightEnabled} from "@/lib/poker-night/env";
@@ -18,6 +20,7 @@ import {getHomePokerNight} from "@/lib/poker-night/lobby-store";
 import MomentumTerrain from "@/components/landing/MomentumTerrain";
 import WhatTheseMean from "@/components/learn/WhatTheseMean";
 import MarketStatus from "@/components/stocks/MarketStatus";
+import VisitorTour from "@/components/visitor/VisitorTour";
 import StreakChip from "@/components/games/StreakChip";
 import HomeAccounts from "@/components/home/HomeAccounts";
 import HomePokerNight from "@/components/home/HomePokerNight";
@@ -88,12 +91,13 @@ const PokerNightChipAsync = async ({userId}: {userId: string}) => (
 // draw and the client draws it at once; its Expand button swaps the strip for the full panel in
 // place. The definitions beneath it keep their Ask links, since the chat is mounted.
 const Home = async ({searchParams}: HomeProps) => {
-    const user = await getSessionUser();
+    const user = await getReader();
     if (!user) redirect('/sign-in');
     // Old links to the dashboard's edit mode (/?customize=1) keep working.
     if ((await searchParams).customize === '1') redirect('/dashboard?customize=1');
 
-    const owner = isLabOwner(user.email);
+    const owner = seesOwnerParts(user);
+    const visitor = isVisitor(user.id);
     const [view, terrain] = await Promise.all([getHomeView(user.id, owner), getMomentumSurface()]);
     const {step} = view;
     // The box beside the topics: the market briefing, else the topics' own briefs, else the
@@ -105,7 +109,7 @@ const Home = async ({searchParams}: HomeProps) => {
     return (
         <div className="space-y-4" data-home>
             <PageTitle
-                title={HOME_COPY.greeting(user.name)}
+                title={visitor ? LOOK_COPY.greeting : HOME_COPY.greeting(user.name)}
                 subtitle={HOME_COPY.subtitle}
                 actions={(
                     <div className="flex flex-wrap items-center gap-3">
@@ -133,17 +137,24 @@ const Home = async ({searchParams}: HomeProps) => {
                     <HomeAccounts accounts={view.accounts}/>
                 </Panel>
 
-                <Panel id="home-next-step" aria-labelledby="home-step-heading" className="flex flex-col">
-                    <div className="mb-3 flex items-center justify-between gap-3">
-                        <SectionHeading id="home-step-heading" spacing="none">{HOME_COPY.nextStepHeading}</SectionHeading>
-                        {step.progress && <MicroLabel>{step.progress}</MicroLabel>}
-                    </div>
-                    <h3 className="font-heading text-xl font-semibold text-fg">{step.title}</h3>
-                    <p className="mt-2 text-sm leading-relaxed text-fg-soft">{step.body}</p>
-                    <div className="mt-auto pt-4">
-                        <Link href={step.href} className={actionButton({size: 'md'})} data-home-step>{step.cta}</Link>
-                    </div>
-                </Panel>
+                {visitor ? (
+                    <Panel id="home-tour" aria-labelledby="home-tour-heading">
+                        <SectionHeading id="home-tour-heading">{LOOK_COPY.tourHeading}</SectionHeading>
+                        <VisitorTour/>
+                    </Panel>
+                ) : (
+                    <Panel id="home-next-step" aria-labelledby="home-step-heading" className="flex flex-col">
+                        <div className="mb-3 flex items-center justify-between gap-3">
+                            <SectionHeading id="home-step-heading" spacing="none">{HOME_COPY.nextStepHeading}</SectionHeading>
+                            {step.progress && <MicroLabel>{step.progress}</MicroLabel>}
+                        </div>
+                        <h3 className="font-heading text-xl font-semibold text-fg">{step.title}</h3>
+                        <p className="mt-2 text-sm leading-relaxed text-fg-soft">{step.body}</p>
+                        <div className="mt-auto pt-4">
+                            <Link href={step.href} className={actionButton({size: 'md'})} data-home-step>{step.cta}</Link>
+                        </div>
+                    </Panel>
+                )}
             </div>
 
             {/* A strip under the reader's own figures, frameless like the landing hero: the canvas is

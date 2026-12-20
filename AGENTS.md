@@ -148,7 +148,9 @@ page outgrows 30,000, since every session reads all of it.
 
 - The app's owner — its admin — is the accounts `LAB_OWNER_EMAILS` names (`lib/lab/owner.isLabOwner`;
   `lib/lab/owner-store.readOwnerUserIds` is the same list as user ids, for the reads that have no
-  session). The owner alone has the lab (`/learn`), both brains (`/brain`, `/culture`), the trading
+  session). A visitor taking a look round (### landing) is SHOWN all of it — `lib/lab/owner.seesOwnerParts`,
+  what a page or a nav draws — and can press none of it: an action asks `isLabOwner`. Among accounts,
+  the owner alone has the lab (`/learn`), both brains (`/brain`, `/culture`), the trading
   agent world (`/agent-world` and its office) and the strategies (`/strategies`); for anyone else
   none of them exists:
   - the nav: the Strategies and Brain sections are `owner: true` (### shell);
@@ -172,7 +174,8 @@ page outgrows 30,000, since every session reads all of it.
     (`buildNavigatorUniverse`, `listActiveFollowers`); one anyone else made before rests.
   News — the briefing, the feed, the topic briefs — is everyone's, as are the accounts, the
   topics, the games, poker night and the glossary's other groups. The landing page and the
-  auth pages' right column describe only what every account can open (`lib/learn/copy/landing`,
+  auth pages' right column describe only what every account can open, but for the landing page's
+  screens, which say so (`lib/learn/copy/landing`,
   held by its test).
 
 ## Invariants — keep these true

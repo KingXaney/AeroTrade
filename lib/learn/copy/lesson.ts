@@ -11,6 +11,7 @@
 //
 // Import-free of server code: the widget renders it on the server, the Got it button on the client.
 
+import {SIGN_IN_NEEDED} from "@/lib/learn/copy/look";
 import {GLOSSARY, type GlossaryKey} from "@/lib/learn/glossary";
 import {DRAWDOWN_MOMENT_THRESHOLD, type Moment} from "@/lib/learn/moments";
 import {pctOneDecimal, shortDate, signedMoney} from "@/lib/learn/copy/portfolio";
@@ -54,7 +55,7 @@ export const LESSON_COPY = {
     gotIt: 'Got it',
     saving: 'Saving…',
     notSaved: 'That could not be saved just now',
-    notSignedIn: 'Not authenticated',
+    notSignedIn: SIGN_IN_NEEDED,
     invalid: 'Not a lesson this app shows',
 };
 

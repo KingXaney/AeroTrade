@@ -1,6 +1,7 @@
 'use server';
 
 import {revalidatePath} from "next/cache";
+import {OWNER_ONLY} from "@/lib/learn/copy/look";
 import AiNavigator from "@/database/models/ai-navigator.model";
 import {connectToDatabase} from "@/database/mongoose";
 import {getOwnerUserId} from "@/lib/auth/session";
@@ -35,7 +36,7 @@ export const enrollAiNavigator = async (
 ): Promise<ActionResult> => {
     try {
         const userId = await getOwnerUserId();
-        if (!userId) return {success: false, message: 'Not authenticated'};
+        if (!userId) return {success: false, message: OWNER_ONLY};
 
         await connectToDatabase();
         const existing = await AiNavigator.findOne({userId});
@@ -97,7 +98,7 @@ export const enrollAiNavigator = async (
 const setNavigatorStatus = async (status: 'active' | 'paused'): Promise<ActionResult> => {
     try {
         const userId = await getOwnerUserId();
-        if (!userId) return {success: false, message: 'Not authenticated'};
+        if (!userId) return {success: false, message: OWNER_ONLY};
 
         await connectToDatabase();
         const updated = await AiNavigator.updateOne({userId}, {$set: {status}});
@@ -120,7 +121,7 @@ export const resumeAiNavigator = async (): Promise<ActionResult> => setNavigator
 export const runAiNavigatorNow = async (): Promise<ActionResult> => {
     try {
         const userId = await getOwnerUserId();
-        if (!userId) return {success: false, message: 'Not authenticated'};
+        if (!userId) return {success: false, message: OWNER_ONLY};
 
         await connectToDatabase();
         const doc = await AiNavigator.findOne({userId});
@@ -140,7 +141,7 @@ export const runAiNavigatorNow = async (): Promise<ActionResult> => {
 export const unenrollAiNavigator = async (): Promise<ActionResult> => {
     try {
         const userId = await getOwnerUserId();
-        if (!userId) return {success: false, message: 'Not authenticated'};
+        if (!userId) return {success: false, message: OWNER_ONLY};
 
         await connectToDatabase();
         const deleted = await AiNavigator.deleteOne({userId});
@@ -161,7 +162,7 @@ export const applySuggestion = async (
 ): Promise<ActionResult> => {
     try {
         const userId = await getOwnerUserId();
-        if (!userId) return {success: false, message: 'Not authenticated'};
+        if (!userId) return {success: false, message: OWNER_ONLY};
         if (action === 'hold') return {success: false, message: 'Nothing to apply for a hold'};
 
         const account = await getOwnedAccount(userId, accountId);

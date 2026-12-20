@@ -18,6 +18,7 @@ import {useCoarsePointer, useReducedMotion, useThemeStamp, useWebGL} from "@/com
 import type {TerrainHit, TerrainPalette, TerrainScene} from "@/components/landing/terrain-scene";
 import TerrainSlice from "@/components/landing/TerrainSlice";
 import ActionButton from "@/components/primitives/ActionButton";
+import Disclosure from "@/components/primitives/Disclosure";
 import MicroLabel from "@/components/primitives/MicroLabel";
 import {cn} from "@/lib/utils";
 
@@ -28,7 +29,7 @@ import {cn} from "@/lib/utils";
 // (components/landing/terrain-scene.ts) loads with a dynamic import; without WebGL the same grid
 // is the 2D heatmap; without data the box says so and nothing else is drawn (invariant 8).
 //
-// Three sizes: the landing page's hero column; the panel, a full-width canvas over its legend,
+// Three sizes: the landing page's hero column, its legend, slice and reading folded under one line; the panel, a full-width canvas over its legend,
 // slice and reading; and Home's strip — from lg one row, the canvas 220px tall with its controls
 // on the left and the slice, legend, caption and source on the right, stacked under lg. The
 // strip's Expand button swaps it for the panel in place, and back. That is state alone: no
@@ -281,6 +282,25 @@ const MomentumTerrain = ({initial, eyebrow = true, heading, size = 'hero', child
             <TerrainSlice surface={surface} lookback={cell?.lookback ?? DEFAULT_ROW} day={cell?.day ?? null} stacked={strip} />
         </div>
     );
+    const hero = drawnSize === 'hero';
+    const caption = (
+        <p className={cn('text-xs leading-relaxed text-fg-muted', strip ? 'mt-6' : 'mt-4')}>{TERRAIN_COPY.caption(days)}</p>
+    );
+    const source = surface && (
+        <p className={cn('text-xs text-fg-muted', hero ? 'mt-3' : 'mt-1')} data-terrain-updated data-terrain-source={surface.source}>
+            {TERRAIN_COPY.updated(surface.updated)} · {TERRAIN_COPY.source[surface.source]}
+            {surface.source === 'tiingo' && (
+                <>
+                    {' · '}
+                    {/* One piece: in the strip's narrow column "Data" once ended a line with "via
+                        Tiingo" under it. */}
+                    <a href={TERRAIN_COPY.tiingoHref} target="_blank" rel="noopener noreferrer" className="whitespace-nowrap text-brand hover:underline">
+                        {TERRAIN_COPY.tiingoCredit}
+                    </a>
+                </>
+            )}
+        </p>
+    );
 
     return (
         <div
@@ -418,26 +438,30 @@ const MomentumTerrain = ({initial, eyebrow = true, heading, size = 'hero', child
 
                 {drawn && surface && (
                     <div className={strip ? 'min-w-0 lg:col-span-4' : 'contents'} data-terrain-reading>
-                        {/* The strip leads with the slice, the band's twin in two dimensions. */}
-                        {strip ? [slice, legend] : [legend, slice]}
-                        <p className={cn('text-xs leading-relaxed text-fg-muted', strip ? 'mt-6' : 'mt-4')}>{TERRAIN_COPY.caption(days)}</p>
-                        <p className="mt-1 text-xs text-fg-muted" data-terrain-updated data-terrain-source={surface.source}>
-                            {TERRAIN_COPY.updated(surface.updated)} · {TERRAIN_COPY.source[surface.source]}
-                            {surface.source === 'tiingo' && (
-                                <>
-                                    {' · '}
-                                    {/* One piece: in the strip's narrow column "Data" once ended a line
-                                        with "via Tiingo" under it. */}
-                                    <a href={TERRAIN_COPY.tiingoHref} target="_blank" rel="noopener noreferrer" className="whitespace-nowrap text-brand hover:underline">
-                                        {TERRAIN_COPY.tiingoCredit}
-                                    </a>
-                                </>
-                            )}
-                        </p>
+                        {hero ? (
+                            <>
+                                {source}
+                                {/* The front page leads with the picture; how to read it is one press
+                                    away, the definitions with it. */}
+                                <Disclosure summary={TERRAIN_COPY.howToRead} className="mt-2" data-terrain-how>
+                                    {legend}
+                                    {slice}
+                                    {caption}
+                                    {children}
+                                </Disclosure>
+                            </>
+                        ) : (
+                            <>
+                                {/* The strip leads with the slice, the band's twin in two dimensions. */}
+                                {strip ? [slice, legend] : [legend, slice]}
+                                {caption}
+                                {source}
+                            </>
+                        )}
                     </div>
                 )}
             </div>
-            {drawn && surface && children}
+            {drawn && surface && !hero && children}
         </div>
     );
 };
