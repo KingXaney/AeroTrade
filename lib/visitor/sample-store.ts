@@ -81,10 +81,17 @@ const writeBooks = async (id: string, books: SampleBooks): Promise<void> => {
     );
 };
 
+// A deployment with no price history can never finish: it looks again at most this often, so opening
+// /look in a loop costs one count a time.
+const RETRY_MS = 5 * 60_000;
+let triedAt = 0;
+
 export const ensureSample = async (): Promise<void> => {
     await connectToDatabase();
-    const held = await PaperAccount.countDocuments({userId: VISITOR_ID, name: {$in: PLANS.map((plan) => plan.name)}, 'positions.0': {$exists: true}});
-    if (held === PLANS.length) return;
+    const written = new Set<string>(await PaperAccount.distinct('name', {userId: VISITOR_ID, 'positions.0': {$exists: true}}));
+    if (PLANS.every((plan) => written.has(plan.name))) return;
+    if (Date.now() - triedAt < RETRY_MS) return;
+    triedAt = Date.now();
 
     const today = getEasternDateString();
     const from = addCalendarDays(today, -WINDOW_DAYS);
@@ -96,6 +103,8 @@ export const ensureSample = async (): Promise<void> => {
     ]);
     const skip = new Set(splits);
     for (const plan of PLANS) {
+        // One already written keeps its rows: built again on a later close, its fills would move under it.
+        if (written.has(plan.name)) continue;
         const books = buildSample(plan.steps, closes, {startingBalance: PAPER_STARTING_BALANCE, skip});
         // No history to draw on (a new deployment): the visitor has an ordinary empty account.
         if (books) await writeBooks(await accountId(plan.name), books);

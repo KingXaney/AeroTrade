@@ -111,7 +111,7 @@ export const LANDING_INSIDE = {
     heading: 'What is inside',
     body: 'Real screens, real market data, and a sample account. Press one to open it.',
     // Said once, under the cards: which of them a free account does not have.
-    note: 'Strategies, the news brain, the agents\u2019 office and the lab run on the owner\u2019s account. A look around shows them; a free account has the rest.',
+    note: 'Strategies, the agents\u2019 office, the lab, and the brains that read the news and what people buy run on the owner\u2019s account. A look around shows them all; a free account has the rest.',
     lead: [
         {
             href: '/portfolio', image: '/assets/landing/portfolio.webp', title: 'A portfolio that explains itself',
@@ -123,12 +123,12 @@ export const LANDING_INSIDE = {
         {
             href: '/strategies', image: '/assets/landing/strategies.webp', title: 'Eight trading strategies',
             body: 'Published rules, each trading its own paper account every weekday, with the reason for every order.',
-            alt: 'The strategies page: a leaderboard of eight rule-based strategies.',
+            alt: 'A strategy\u2019s signal board: each stock it watches, its reading, and what the rule does with it.',
         },
         {
-            href: '/brain', image: '/assets/landing/brain.webp', title: 'A brain built from the news',
-            body: 'It reads the day\u2019s articles and keeps what the market returns to as a 3D graph.',
-            alt: 'The news brain: a graph of market themes linked by the articles that mention them.',
+            href: '/trade', image: '/assets/landing/trade.webp', title: 'A trade desk',
+            body: 'Charts, a market scan, and an order ticket that shows what an order costs before it is placed.',
+            alt: 'The trade desk: a ticker tape, a price chart and the paper order ticket.',
         },
         {
             href: '/agent-world/office', image: '/assets/landing/office.webp', title: 'A trading desk of AI agents',

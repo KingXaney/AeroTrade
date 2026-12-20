@@ -1,6 +1,7 @@
 // Server-only data loaders for the dashboard widgets. Never imported by tests:
 // every loader reads the database or a market-data feed (scripts/qa covers them).
 
+import {isVisitor} from "@/lib/visitor/visitor";
 import {cache} from "react";
 import {getPortfoliosForUser} from "@/lib/trading/valuation";
 import {getTradeHistory} from "@/lib/trading/ledger";
@@ -117,7 +118,11 @@ export const LOADERS: {[K in DataKey]: Loader<K>} = {
     navigatorStatus: ({userId}) => getNavigatorStatus(userId),
     topEntities: () => getTopEntities(TOP_ENTITIES_PER_TYPE),
     brainGraph: () => getBrainGraph(GRAPH_NODE_LIMIT),
-    brainStatus: () => getBrainSystemStatus(),
+    // The jobs' own messages are the owner's to read (lib/visitor/redact.ts).
+    brainStatus: async ({userId}) => {
+        const status = await getBrainSystemStatus();
+        return isVisitor(userId) ? {...status, jobs: []} : status;
+    },
     strategies: ({userId}) => getStrategyWidgetRows(userId, STRATEGY_WIDGET_LIMIT),
     secondOpinion: ({userId}) => getLatestSecondOpinion(userId),
     topicsOverview: ({userId}) => getCachedTopicsOverview(userId),

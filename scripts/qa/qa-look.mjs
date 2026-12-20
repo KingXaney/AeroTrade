@@ -20,6 +20,7 @@ const {isTradingDay} = await jiti.import(`${REPO_ROOT}lib/prices/market-hours.ts
 const {getEasternDateString, addCalendarDays} = await jiti.import(`${REPO_ROOT}lib/dates.ts`);
 
 const OUT = outDir('look');
+const SESSIONS = 'agentworldsessions';
 const browser = await chromium.launch({channel: 'chrome'});
 const context = await browser.newContext({viewport: {width: 1440, height: 900}});
 const page = await context.newPage();
@@ -105,7 +106,7 @@ try {
 
     // --- every page --------------------------------------------------------------------------
     const paths = [...NAV_PAGES.map((p) => p.href), ...ACCOUNT_PAGES.map((p) => p.href), '/agent-world/office', '/strategies/dual-momentum', '/stocks/AAPL',
-        '/brain?view=navigator', '/brain?view=system', '/culture?view=picks', '/culture?view=system', '/learn?view=library', '/games/arithmetic', '/settings?tab=dashboard'];
+        '/brain?view=navigator', '/culture?view=picks', '/learn?view=library', '/games/arithmetic', '/settings?tab=dashboard'];
     const shut = [];
     for (const path of paths) {
         const response = await page.goto(`${BASE}${path}`, {waitUntil: 'load', timeout: 120000});
@@ -124,9 +125,37 @@ try {
     await page.goto(`${BASE}/brain?view=navigator`, {waitUntil: 'load'});
     check('…and the Navigator leaves out the Second Opinion', !/Second Opinion/.test(await page.locator('[data-app-content]').innerText()));
 
+    // --- what is the owner's to read -----------------------------------------------------------
+    // A session decided by hand, with everything private a stored one can hold, and a job's own words.
+    const secret = {sessionId: 'qa-look', env: 'development', kind: 'weekly', weekKey: '2026-W01', tradeDate: '2026-01-05', status: 'completed', seq: 1, version: 1, runs: [], symbols: ['AAPL'],
+        decision: {decision: 'approved', by: 'private-owner@example.com', at: new Date()}, createdAt: new Date(), note: 'PRIVATE-note', service: {outcome: 'ok', message: 'PRIVATE-service'},
+        limits: [{provider: 'x', status: 429, message: 'PRIVATE-limit', at: new Date()}], paperclip: {issueId: 'PRIVATE-issue', url: 'https://private.example', note: 'PRIVATE'}};
+    const jobs = ['strategies-daily', 'daily-account-income', 'daily-account-snapshots'];
+    const heldJobs = await db.collection('jobruns').find({jobId: {$in: jobs}}).toArray();
+    for (const jobId of jobs) await db.collection('jobruns').updateOne({jobId}, {$set: {lastMessage: 'PRIVATE-job', lastRunAt: new Date()}}, {upsert: true});
+    await db.collection(SESSIONS).insertOne(secret);
+    const leaks = [];
+    for (const path of ['/agent-world', '/agent-world/office', '/agent-world?view=company', '/agent-world?view=data', '/api/agent-world/live', '/strategies', '/brain?view=system', '/culture?view=system', '/dashboard']) {
+        const body = await (await page.request.get(`${BASE}${path}`)).text();   // all that was sent, not what is shown
+        const found = /PRIVATE-\w+|private-owner|private\.example/.exec(body);
+        if (found) leaks.push(`${path}: ${found[0]}`);
+    }
+    const live = await (await page.request.get(`${BASE}/api/agent-world/live`)).json();
+    check('nothing private is sent, though the session itself is', leaks.length === 0 && live.session?.sessionId === 'qa-look' && live.session.decision.by === 'owner', JSON.stringify({leaks, session: live.session?.sessionId, by: live.session?.decision?.by}));
+    await db.collection(SESSIONS).deleteOne({sessionId: 'qa-look'});
+    await db.collection('jobruns').deleteMany({jobId: {$in: jobs}});
+    if (heldJobs.length > 0) await db.collection('jobruns').insertMany(heldJobs);
+    await page.goto(`${BASE}/brain?view=system`, {waitUntil: 'load'});
+    const tabs = await page.locator('[data-app-content] a[href^="/brain"]').evaluateAll((links) => links.map((a) => a.getAttribute('href')));
+    check('the machinery\'s own view is not among a visitor\'s tabs', tabs.includes('/brain?view=navigator') && !tabs.includes('/brain?view=system'), tabs.join(' '));
+    await page.goto(`${BASE}/stocks/ZZQX`, {waitUntil: 'load'});
+    check('a symbol the app does not follow says it needs an account, and nobody is asked about it', await page.locator('[data-stock-needs-account]').count() === 1
+        && await db.collection('pricequotes').countDocuments({symbol: 'ZZQX'}) === 0);
+
     // --- pressing things ---------------------------------------------------------------------
     const still = await visitorRows();
     const toasted = (text, p = page) => p.locator('[data-sonner-toast]', {hasText: text}).first().waitFor({timeout: 20000}).then(() => true, () => false);
+    await page.goto(`${BASE}/brain?view=navigator`, {waitUntil: 'load'});
     const enroll = page.getByRole('button', {name: /^Enroll/});
     await hydrated(enroll);
     await enroll.click();
@@ -190,7 +219,10 @@ try {
         && await page.locator('aside.rail a[href="/strategies"]').count() === 0 && !(await context.cookies()).some((c) => c.name === VISITOR_COOKIE));
     await context.addCookies([{name: VISITOR_COOKIE, value: '1', url: BASE}]);
     await page.goto(`${BASE}/strategies`, {waitUntil: 'load'});
-    check('…and a session always wins over the visitor\'s cookie', new URL(page.url()).pathname === '/' && await bar.count() === 0, page.url());
+    // The page streams under a loading file, so its redirect is the browser's: wait for Home to draw.
+    await page.locator('[data-home] h1').waitFor({timeout: 30000}).catch(() => {});
+    check('…and a session always wins over the visitor\'s cookie: sent Home from the owner\'s page, as themselves',
+        new URL(page.url()).pathname === '/' && /^Welcome back/.test(await page.locator('h1').first().innerText()) && await bar.count() === 0, page.url());
 } catch (err) {
     check(`threw: ${err.message}`, false);
     await shot('99-error').catch(() => {});

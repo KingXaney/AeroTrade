@@ -5,6 +5,7 @@ import {getLiveView} from "@/lib/agent-world/store";
 import {getReader} from "@/lib/auth/session";
 import {clientIpFrom} from "@/lib/auth/limits";
 import {seesOwnerParts} from "@/lib/lab/owner";
+import {visitorLive} from "@/lib/visitor/redact";
 import {isVisitor} from "@/lib/visitor/visitor";
 
 // What the floor polls (components/agent-world/useLiveFeed): the newest session, or only what the
@@ -36,7 +37,7 @@ export async function GET(request: Request) {
     const sid = rawSid && SESSION_ID.safeParse(rawSid).success ? rawSid : null;
     try {
         const answer = await getLiveView(agentWorldEnv(), {sid, version: intOrNull(params.get('v')), seq: intOrNull(params.get('seq'))});
-        return Response.json(answer, {headers: NO_STORE});
+        return Response.json(isVisitor(reader.id) ? visitorLive(answer) : answer, {headers: NO_STORE});
     } catch (error) {
         console.error('agent world live: read failed', (error as Error).message);
         return Response.json({error: 'unavailable'}, {status: 503, headers: NO_STORE});

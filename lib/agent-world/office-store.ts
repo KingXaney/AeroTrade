@@ -5,7 +5,6 @@
 // New York day on the newest finished session's stamp; the budgets are one Paperclip call, best
 // effort. The shaping is lib/agent-world/office.ts; the page composes this and nothing else.
 
-import {cache} from 'react';
 import {isLiveStatus, type ApprovalMode, type PaperclipAgentKey} from "@/lib/agent-world/config";
 import {agentWorldEnv, agentWorldOff, agentWorldUniverse, approvalMode, paperclipAgentIdsFromEnv, paperclipSettings, type AgentWorldEnv, type AgentWorldOff} from "@/lib/agent-world/env";
 import {nextWeeklySession} from "@/lib/agent-world/job";
@@ -15,6 +14,7 @@ import {createPaperclipClient} from "@/lib/agent-world/paperclip";
 import {agentIdsByName, budgetShare} from "@/lib/agent-world/paperclip-view";
 import {getCareerRuns, getFullLiveView, listSessions, sessionTotals} from "@/lib/agent-world/store";
 import type {LiveView} from "@/lib/agent-world/types";
+import {visitorLive} from "@/lib/visitor/redact";
 import {getEasternDateString} from "@/lib/dates";
 import {createDayMemo, remember} from "@/lib/day-memo";
 
@@ -66,7 +66,9 @@ const readBudgets = async (): Promise<OfficeBudgets> => {
     return {status: 'ok', boardUrl: settings.boardUrl, agents: out};
 };
 
-export const getOfficeView = cache(async (): Promise<OfficeView> => {
+// `visitor` (lib/visitor/visitor.ts): the session without the private services' words, and no call to
+// Paperclip, which is asked with the owner's key.
+export const getOfficeView = async ({visitor}: {visitor: boolean}): Promise<OfficeView> => {
     const env = agentWorldEnv();
     const serverNow = Date.now();
     const [live, record, totals, career, budgets] = await Promise.all([
@@ -74,13 +76,13 @@ export const getOfficeView = cache(async (): Promise<OfficeView> => {
         readDeskRecord(env),
         sessionTotals(env),
         readCareer(env),
-        readBudgets().catch((): OfficeBudgets => ({status: 'unreachable'})),
+        visitor ? Promise.resolve<OfficeBudgets>({status: 'unconfigured'}) : readBudgets().catch((): OfficeBudgets => ({status: 'unreachable'})),
     ]);
     return {
         off: agentWorldOff(),
         mode: approvalMode(),
         symbols: agentWorldUniverse(),
-        live,
+        live: visitor ? visitorLive(live) : live,
         record,
         totals,
         nextSessionAt: nextWeeklySession(serverNow),
@@ -88,4 +90,4 @@ export const getOfficeView = cache(async (): Promise<OfficeView> => {
         budgets,
         serverNow,
     };
-});
+};

@@ -9,6 +9,8 @@ import {searchQuery, withinSearchLimit} from "@/lib/prices/action-limits";
 import {findStocks as fetchStocks} from "@/lib/prices/finnhub";
 import {getSheetQuote} from "@/lib/prices/quote-store";
 import {takeRateLimit} from "@/lib/rate-limit";
+import {isVisiting} from "@/lib/visitor/cookie";
+import {searchVisitorStocks, visitorMayOpenStock} from "@/lib/visitor/redact";
 import type {QuoteData} from '@/lib/prices/types';
 import type {Stock} from '@/lib/stocks/types';
 
@@ -26,7 +28,8 @@ export const searchStocks = async (query?: string): Promise<Stock[] | null> => {
     const asked = searchQuery(query);
     if (asked === null) return [];
     const userId = await getCurrentUserId();
-    if (!userId) return null;
+    // A visitor (lib/visitor/visitor.ts) searches the popular list: no account, no call to count.
+    if (!userId) return await isVisiting() ? searchVisitorStocks(asked) : null;
     if (asked && !(await withinSearchLimit(userId, takeRateLimit))) return null;
     return fetchStocks(asked);
 };
@@ -37,7 +40,9 @@ export const searchStocks = async (query?: string): Promise<Stock[] | null> => {
 // Finnhub and store a row, so it is the signed-in reader's alone, and only for something shaped
 // like a ticker (lib/prices/quotes.normalizeSymbols): every export here is a public endpoint.
 export const getQuote = async (symbol: string): Promise<QuoteData> => {
-    if (typeof symbol !== 'string' || !(await getCurrentUserId())) return {};
+    if (typeof symbol !== 'string') return {};
+    // A visitor has the price of the stocks the app already follows, off the sheet everyone shares.
+    if (!(await getCurrentUserId()) && !(visitorMayOpenStock(symbol) && await isVisiting())) return {};
     const quote = await getSheetQuote(symbol, {wait: 'current'});
     if (!quote) return {};
     return typeof quote.changePercent === 'number' ? {c: quote.price, dp: quote.changePercent} : {c: quote.price};

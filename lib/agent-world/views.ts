@@ -111,6 +111,10 @@ const fills = (value: unknown): SessionFill[] => arr(value).flatMap((f) => {
     return [{symbol, side, quantity: num(f.quantity), executed: f.executed === true, price: typeof f.price === 'number' ? f.price : null, message: str(f.message), at: ms(f.at) ?? 0}];
 });
 
+// Who decided, for a page: the approval itself or the owner. The row keeps the owner's address; no
+// reader's page is ever sent it — hiding it in a component would still have sent it.
+const deciderOf = (by: unknown): string | null => (by === 'auto' ? 'auto' : str(by) ? 'owner' : null);
+
 export const toSessionView = (doc: Loose): SessionView => {
     const head = toSessionHead(doc);
     const decision = obj(doc.decision);
@@ -131,7 +135,7 @@ export const toSessionView = (doc: Loose): SessionView => {
         orders: orders(doc.orders),
         fills: fills(doc.fills),
         decision: doc.decision && (decision.decision === 'approved' || decision.decision === 'declined' || decision.decision === 'lapsed')
-            ? {decision: decision.decision, by: str(decision.by), at: ms(decision.at) ?? 0}
+            ? {decision: decision.decision, by: deciderOf(decision.by), at: ms(decision.at) ?? 0}
             : null,
         lapseAt: ms(doc.lapseAt),
         cost: head.cost,

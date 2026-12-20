@@ -7,6 +7,8 @@ import LiveFloor from "@/components/agent-world/LiveFloor";
 import SessionsList from "@/components/agent-world/SessionsList";
 import WhatTheseMean from "@/components/learn/WhatTheseMean";
 import PageTitle from "@/components/primitives/PageTitle";
+import {viewsFor, visitorLive} from "@/lib/visitor/redact";
+import {isVisitor} from "@/lib/visitor/visitor";
 import Panel from "@/components/primitives/Panel";
 import Tabs from "@/components/primitives/Tabs";
 import {actionButton} from "@/components/primitives/ActionButton";
@@ -33,18 +35,18 @@ const VIEW_IDS = ['floor', 'company', 'data'] as const;
 type ViewId = (typeof VIEW_IDS)[number];
 const isView = (value: unknown): value is ViewId => typeof value === 'string' && (VIEW_IDS as readonly string[]).includes(value);
 
-const TABS = VIEW_IDS.map((id) => ({id, label: AGENT_WORLD_COPY.views[id], href: id === 'floor' ? '/agent-world' : `/agent-world?view=${id}`}));
+const tabsOf = (views: readonly ViewId[]) => views.map((id) => ({id, label: AGENT_WORLD_COPY.views[id], href: id === 'floor' ? '/agent-world' : `/agent-world?view=${id}`}));
 
 type AgentWorldPageProps = {
     searchParams: Promise<{view?: string}>;
 };
 
-const FloorView = async ({owner, enabled}: {owner: boolean; enabled: boolean}) => {
+const FloorView = async ({owner, visitor, enabled}: {owner: boolean; visitor: boolean; enabled: boolean}) => {
     const floor = await getFloorView();
     return (
         <>
             <LiveFloor
-                initial={floor.live}
+                initial={visitor ? visitorLive(floor.live) : floor.live}
                 owner={owner}
                 enabled={enabled}
                 ratingTitle={GLOSSARY['desk-rating'].short}
@@ -66,10 +68,12 @@ const CompanyView = async () => <CompanyPanel view={await getCompanyView()} />;
 const DataView = async () => <DataPanels view={await getDataView()} />;
 
 const AgentWorldPage = async ({searchParams}: AgentWorldPageProps) => {
-    // The owner's alone (lib/lab/owner.ts): anyone else is sent Home.
+    // The owner's, and a visitor's to look at (lib/lab/owner.ts): any other account is sent Home.
     const user = await requireOwner();
     const {view: viewParam} = await searchParams;
-    const view: ViewId = isView(viewParam) ? viewParam : 'floor';
+    // A visitor has the floor alone: the company and the data are the owner's services, read live.
+    const views = viewsFor(VIEW_IDS, user.id);
+    const view: ViewId = isView(viewParam) && views.includes(viewParam) ? viewParam : 'floor';
     const off = agentWorldOff();
     const symbols = agentWorldUniverse();
 
@@ -81,20 +85,20 @@ const AgentWorldPage = async ({searchParams}: AgentWorldPageProps) => {
                 actions={
                     // The office: the same session as a 3D floor of fourteen seats, in a tab of its own.
                     <a href="/agent-world/office" target="_blank" rel="noopener noreferrer" data-aw-office title={OFFICE_COPY.openHint}
-                        className={actionButton({variant: 'secondary', size: 'sm'})}>
+                        className={actionButton({variant: 'secondary', size: 'sm', className: 'inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap'})}>
                         <span className="material-symbols-outlined text-base" aria-hidden="true">view_in_ar</span>
                         {OFFICE_COPY.open}
                     </a>
                 }
             />
-            <Tabs tabs={TABS} active={view} label="Trading agent world views" />
+            {views.length > 1 && <Tabs tabs={tabsOf(views)} active={view} label="Trading agent world views" />}
             {off && (
                 <Panel pad={4}>
                     <p className="text-sm text-fg-muted max-w-3xl" data-aw-off={off}>{AGENT_WORLD_COPY.off[off]}</p>
                 </Panel>
             )}
 
-            {view === 'floor' && <FloorView owner={isAgentWorldOwner(user.email)} enabled={off === null} />}
+            {view === 'floor' && <FloorView owner={isAgentWorldOwner(user.email)} visitor={isVisitor(user.id)} enabled={off === null} />}
             {view === 'company' && <CompanyView />}
             {view === 'data' && <DataView />}
 

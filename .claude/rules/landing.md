@@ -75,6 +75,11 @@ the map is `docs/MAP.md`.
   `getCurrentUserId`/`getCurrentUser`/`getOwnerUserId`, to which a visitor is signed out. Never call
   a reader from an action. What an action refuses says `SIGN_IN_NEEDED` or, for the owner's own,
   `OWNER_ONLY` (`lib/learn/copy/look`). Their palette is a cookie (`setAppearance`).
+- What a visitor must not be SENT is `lib/visitor/redact` (pure), applied on the server: the operator
+  views (System, Company, Data: `viewsFor`), a desk session's private words (`visitorLive`), the
+  strategies job's stamp, and any stock the app does not follow (`visitorMayOpenStock`, before a
+  provider is asked). A new owner page that prints a job's message, a provider's error or an address
+  goes through it; a component that hides a thing has still sent it.
 - Every page a visitor opens carries `components/visitor/VisitorBar`, but for the office, which has
   its own frame. Home gives them `components/visitor/VisitorTour` where an account has its next step;
   Settings drops Notifications and Account; the Navigator page drops the Second Opinion.

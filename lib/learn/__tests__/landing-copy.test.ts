@@ -87,8 +87,8 @@ describe('LANDING_COPY', () => {
     it('says which screens a free account does not have', () => {
         const owners = NAV_SECTIONS.flatMap((section) => section.pages.filter((page) => section.owner || page.owner).map((page) => page.href));
         const shown = LANDING_INSIDE.cards.map((card) => card.href).filter((href) => owners.some((owner) => href.startsWith(owner)));
-        expect(shown).toEqual(['/strategies', '/brain', '/agent-world/office', '/learn']);
-        expect(LANDING_INSIDE.note).toMatch(/Strategies, the news brain, the agents’ office and the lab/);
+        expect(shown).toEqual(['/strategies', '/agent-world/office', '/learn']);
+        expect(LANDING_INSIDE.note).toMatch(/^Strategies, the agents’ office, the lab, and the brains/);
         expect(LANDING_INSIDE.note).toMatch(/a free account has the rest/);
     });
 

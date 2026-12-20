@@ -10,7 +10,7 @@ import {fileURLToPath} from 'node:url';
 
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 // A reader named in an import of the session module, or the whole module taken under a name.
-const READERS = /import\s*\{[^}]*\b(getReader|requireUser|requireUserId|requireOwner)\b[^}]*\}\s*from\s*['"][^'"]*auth\/session['"]|(\*\s*as\s+\w+\s+from\s*|import\(\s*|require\(\s*|export\s[^;]*from\s*)['"][^'"]*auth\/session['"]/;
+const READERS = /import\s*\{[^}]*\b(getReader|requireUser|requireUserId|requireOwner)\b[^}]*\}\s*from\s*['"][^'"]*(auth\/|\.\/)session['"]|(\*\s*as\s+\w+\s+from\s*|import\(\s*|require\(\s*|export\s[^;]*from\s*)['"`][^'"`]*(auth\/|\.\/)session['"`]/;
 
 const sources = (dir: string): string[] => readdirSync(join(ROOT, dir), {withFileTypes: true}).flatMap((entry) => {
     const path = `${dir}/${entry.name}`;
@@ -39,6 +39,14 @@ describe('who may read the visitor', () => {
 
     it('is never an action: no server action file names a reader, and no page declares an action', () => {
         for (const path of callers) expect(code(path), path).not.toMatch(/['"]use server['"]/);
+    });
+
+    // The other way round the readers: naming the visitor itself. Each of these decides what a visitor
+    // is shown, or writes the one sample; a new one is a decision made here.
+    it('is named by its own files, the pages, and the few places that treat a visitor apart', () => {
+        const NAMES = /\b(VISITOR_ID|VISITOR|VISITOR_COOKIE|hasVisitorCookie|isVisiting)\b/;
+        const named = ['app', 'components', 'hooks', 'lib'].flatMap(sources).filter((path) => NAMES.test(code(path)) && !path.startsWith('lib/visitor/'));
+        expect(named.sort()).toEqual(['lib/actions/appearance.actions.ts', 'lib/actions/stocks.actions.ts', 'lib/auth/session.ts']);
     });
 
     it('never reaches the model or the broker: both ask who is signed in', () => {

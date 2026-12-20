@@ -33,8 +33,8 @@ const DecisionPanel = ({session, owner, enabled, now, ratingTitle, onDecided}: {
     const router = useRouter();
     const [busy, setBusy] = useState<'approve' | 'decline' | null>(null);
     const state = approvalState(session);
-    // An owner's address is shown to the owners alone; every other reader sees "the owner".
-    const who = (by: string | null): string => (owner && by ? by : APPROVAL_COPY.ownerWord);
+    // Who it was is never sent to a page (lib/agent-world/views): "the owner" for every reader.
+    const who = APPROVAL_COPY.ownerWord;
     const deskDone = session.serviceFinishedAt !== null || session.orders.length > 0 || session.finishedAt !== null;
 
     const decide = async (kind: 'approve' | 'decline') => {
@@ -131,9 +131,9 @@ const DecisionPanel = ({session, owner, enabled, now, ratingTitle, onDecided}: {
                         )}
                     </div>
                 )}
-                {state === 'approved' && session.decision && <p className="text-sm text-fg">{APPROVAL_COPY.approved(who(session.decision.by), formatEasternTimestamp(session.decision.at))}</p>}
+                {state === 'approved' && session.decision && <p className="text-sm text-fg">{APPROVAL_COPY.approved(who, formatEasternTimestamp(session.decision.at))}</p>}
                 {state === 'approved-auto' && <p className="text-sm text-fg">{APPROVAL_COPY.approvedAuto}</p>}
-                {state === 'declined' && session.decision && <p className="text-sm text-fg">{APPROVAL_COPY.declined(who(session.decision.by), formatEasternTimestamp(session.decision.at))}</p>}
+                {state === 'declined' && session.decision && <p className="text-sm text-fg">{APPROVAL_COPY.declined(who, formatEasternTimestamp(session.decision.at))}</p>}
                 {state === 'lapsed' && session.decision && <p className="text-sm text-fg">{APPROVAL_COPY.lapsed(formatEasternTimestamp(session.decision.at))}</p>}
                 {state === 'preview' && <p className="text-sm text-fg-muted">{APPROVAL_COPY.previewNone}</p>}
                 {state === 'none' && <p className="text-sm text-fg-muted">{FLOOR_COPY.ordersPending}</p>}

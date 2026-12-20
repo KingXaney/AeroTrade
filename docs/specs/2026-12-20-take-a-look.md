@@ -33,10 +33,25 @@ Only the readers know about it:
 A new action is therefore closed to visitors without anyone remembering to close it.
 `lib/visitor/__tests__/reader-guard.test.ts` holds the first row to pages, layouts and the few
 routes listed there: the two CSV downloads, the agent world's poll, and the active-account switch
-(which writes a cookie, nothing stored). Choosing a palette is the one action a visitor's press
-completes, as a cookie in their own browser.
+(which writes a cookie, nothing stored). Two action files ask whether a visitor is looking, and the
+test names them: a palette is kept as a cookie in their own browser, and the order ticket and the
+search answer for the stocks the app already follows.
 
 The cookie proves nothing and needs to prove nothing: forging it opens what the button opens.
+
+## What a visitor is not sent
+
+Anyone on the internet is a visitor, so `lib/visitor/redact` leaves these out on the server, before
+anything reaches a browser. Hiding a thing in a component would still have sent it.
+
+- The views about the machinery: both brains' System, the desk's Company and Data. They print the
+  jobs' own messages and the providers' refusals, and read the owner's Paperclip with the owner's key.
+- The private services' words inside a desk session. Who decided one is `auto` or `owner` for every
+  reader (`lib/agent-world/views`): the row keeps the owner's address, no page is sent it.
+- Any stock the app does not already follow. A stock's page asks a data provider on an allowance
+  every account shares, so a stranger's own symbol says it needs an account and asks nobody.
+
+`qa-look` stores a session and job messages full of marked private text and reads the raw answers.
 
 ## What a visitor never reaches
 
@@ -56,7 +71,7 @@ the bar calls it a sample account.
 `lib/visitor/sample-store.ensureSample` writes it the first time somebody opens `/look`, under
 `system:visitor`, and never again. From then on the nightly jobs value it and pay its interest and
 dividends like any account. A symbol with no stored close, or with a split inside the window, is left
-out; with no closes at all the visitor simply has an empty account.
+out, and an account already written is never built again on later closes; with no closes at all the visitor simply has an empty account.
 
 Its topics are the default topics, whose articles and briefs are stored per keyword set and shared,
 so a visitor adds no model call.
@@ -81,5 +96,7 @@ so a visitor adds no model call.
 
 ## Limits
 
-Pages a visitor opens read the database without an account behind them. They are the same bounded
-reads every page makes, and open sign-up already allowed the same traffic.
+Pages a visitor opens read the database without an account behind them, and some of them only the
+owner could open before. `proxy.ts` brakes each client address (per server instance: a brake, not a
+wall), the Navigator's year of bars is kept for the day, and `/look` on a deployment with no price
+history looks again at most every five minutes.

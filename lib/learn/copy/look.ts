@@ -16,6 +16,11 @@ export const LOOK_COPY = {
     // Home's panel of places to start, in the first-week step's place.
     tourHeading: 'Where to look first',
 
+    // A stock the app does not already follow, opened on a look round.
+    stockTitle: 'This stock needs an account',
+    stockBody: 'A look around shows the stocks the app already follows. With a free account any US stock opens.',
+    stockLink: 'See the stocks the strategies follow',
+
     menuName: 'Looking around',
     menuDetail: 'Sample account',
     signIn: 'Sign in',

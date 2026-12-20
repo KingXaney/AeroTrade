@@ -1,13 +1,12 @@
 'use server';
 
-import {cookies} from "next/headers";
 import {connectToDatabase} from "@/database/mongoose";
 import {SIGN_IN_NEEDED} from "@/lib/learn/copy/look";
 import {getCurrentUserId} from "@/lib/auth/session";
 import {upsertPreferences} from "@/lib/settings/preferences-store";
 import {isThemeInput, resolveTheme, type Theme} from "@/lib/theme/resolve";
 import {getAppearanceForUser, setThemeCookie} from "@/lib/theme/store";
-import {VISITOR_COOKIE, hasVisitorCookie} from "@/lib/visitor/visitor";
+import {isVisiting} from "@/lib/visitor/cookie";
 import type {ActionResult} from '@/lib/actions/types';
 
 type AppearanceResult = ActionResult & {theme?: Theme};
@@ -15,7 +14,7 @@ type AppearanceResult = ActionResult & {theme?: Theme};
 export const setAppearance = async (input: unknown): Promise<AppearanceResult> => {
     const userId = await getCurrentUserId();
     // A visitor (lib/visitor/visitor.ts) has nowhere to save a theme but their own browser.
-    const visiting = !userId && hasVisitorCookie((await cookies()).get(VISITOR_COOKIE)?.value);
+    const visiting = !userId && await isVisiting();
     if (!userId && !visiting) return {success: false, message: SIGN_IN_NEEDED};
     // A palette and a boolean, whatever else is posted (lib/theme/resolve.ts isThemeInput, held
     // by its test): a tab opened before the app kept one look still posts the style it had, and

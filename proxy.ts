@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionCookie } from "better-auth/cookies";
+import { takeToken, type Bucket } from "@/lib/agent-world/bucket";
+import { clientIpFrom } from "@/lib/auth/limits";
 import { VISITOR_COOKIE, hasVisitorCookie } from "@/lib/visitor/visitor";
 
 // Cheap pre-render gate: no session cookie, no app. The (root) layout re-checks the
@@ -9,8 +11,18 @@ import { VISITOR_COOKIE, hasVisitorCookie } from "@/lib/visitor/visitor";
 // landing page there (a rewrite, so the address stays "/" and a signed-in reader gets Home at
 // the same one); any other page of the app sends them to sign in. A visitor who pressed "Take a
 // look" (app/look) has a cookie of their own and is let through to every page, Home included.
+// They have no account to count against, so each address is braked here: a person reading, prefetches
+// and all, never meets it; a loop does. Per server instance, as lib/agent-world/bucket says.
+const visitors = new Map<string, Bucket>();
+const VISITOR_RATE = {rate: 4, burst: 120};
+
 export function proxy(request: NextRequest) {
-    if (getSessionCookie(request) || hasVisitorCookie(request.cookies.get(VISITOR_COOKIE)?.value)) return NextResponse.next();
+    if (hasVisitorCookie(request.cookies.get(VISITOR_COOKIE)?.value)) {
+        return takeToken(visitors, clientIpFrom(request.headers) ?? '', Date.now(), VISITOR_RATE)
+            ? NextResponse.next()
+            : new NextResponse('Too many requests. Wait a moment, then reload.', { status: 429, headers: { 'Retry-After': '30' } });
+    }
+    if (getSessionCookie(request)) return NextResponse.next();
     if (request.nextUrl.pathname === '/') return NextResponse.rewrite(new URL("/welcome", request.url));
     return NextResponse.redirect(new URL("/sign-in", request.url));
 }
