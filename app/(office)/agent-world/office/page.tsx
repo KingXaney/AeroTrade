@@ -5,6 +5,7 @@ import WhatTheseMean from "@/components/learn/WhatTheseMean";
 import {isAgentWorldOwner} from "@/lib/agent-world/env";
 import {getOfficeView} from "@/lib/agent-world/office-store";
 import {requireOwner} from "@/lib/auth/session";
+import {isVisitor} from "@/lib/visitor/visitor";
 import {formatEasternTimestamp} from "@/lib/format";
 import {AGENT_WORLD_COPY} from "@/lib/learn/copy/agent-world";
 import {OFFICE_COPY, OFFICE_TERMS, type OfficeTermsGroup} from "@/lib/learn/copy/agent-world-office";
@@ -22,10 +23,10 @@ export const metadata: Metadata = {title: OFFICE_COPY.title};
 type OfficePageProps = {searchParams: Promise<{engine?: string}>};
 
 const OfficePage = async ({searchParams}: OfficePageProps) => {
-    // The owner's alone (lib/lab/owner.ts): anyone else is sent Home.
+    // The owner's, and a visitor's to look at (lib/lab/owner.ts): any other account is sent Home.
     const user = await requireOwner();
     const params = await searchParams;
-    const view = await getOfficeView();
+    const view = await getOfficeView({visitor: isVisitor(user.id)});
     const enabled = view.off === null;
     const terms = Object.fromEntries(
         (Object.entries(OFFICE_TERMS) as [OfficeTermsGroup, readonly string[]][]).map(([group, keys]) => [group, <WhatTheseMean key={group} keys={keys} ask={false} />]),

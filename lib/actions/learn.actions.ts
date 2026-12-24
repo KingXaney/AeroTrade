@@ -1,6 +1,7 @@
 'use server';
 
 import {revalidatePath} from "next/cache";
+import {SIGN_IN_NEEDED} from "@/lib/learn/copy/look";
 import {connectToDatabase} from "@/database/mongoose";
 import {getCurrentUserId} from "@/lib/auth/session";
 import {upsertPreferences} from "@/lib/settings/preferences-store";
@@ -14,7 +15,7 @@ import type {ActionResult} from '@/lib/actions/types';
 // a dismissed checklist stays dismissed however fresh the account still looks.
 export const dismissMissions = async (): Promise<ActionResult> => {
     const userId = await getCurrentUserId();
-    if (!userId) return {success: false, message: 'Not authenticated'};
+    if (!userId) return {success: false, message: SIGN_IN_NEEDED};
     try {
         await connectToDatabase();
         await upsertPreferences(userId, {$set: {'learn.missionsDismissedAt': new Date(), updatedAt: new Date()}});

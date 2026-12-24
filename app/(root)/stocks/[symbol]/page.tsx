@@ -1,4 +1,5 @@
 import type {Metadata} from "next";
+import Link from "next/link";
 import {notFound} from "next/navigation";
 import TradingViewWidget from "@/components/stocks/TradingViewWidget";
 import StockHeader from "@/components/stocks/StockHeader";
@@ -14,7 +15,7 @@ import RulesSee from "@/components/stocks/RulesSee";
 import {getCompanyProfile, getFinancials} from "@/lib/prices/finnhub";
 import {getSheetQuote} from "@/lib/prices/quote-store";
 import {requireUser} from "@/lib/auth/session";
-import {isLabOwner} from "@/lib/lab/owner";
+import {seesOwnerParts} from "@/lib/lab/owner";
 import {isInWatchlist} from "@/lib/stocks/watchlist-store";
 import {getTopicsForUser} from "@/lib/topics/store";
 import {readKeyNumbers} from "@/lib/stocks/key-numbers";
@@ -22,6 +23,11 @@ import {buildRulesSee, type SymbolBoardRead} from "@/lib/stocks/rules-see";
 import {getBoardRowsForSymbol} from "@/lib/strategies/page-store";
 import {strategiesWatching} from "@/lib/strategies/universe";
 import {cn} from "@/lib/utils";
+import PageTitle from "@/components/primitives/PageTitle";
+import {actionButton} from "@/components/primitives/ActionButton";
+import {LOOK_COPY} from "@/lib/learn/copy/look";
+import {visitorMayOpenStock} from "@/lib/visitor/redact";
+import {isVisitor} from "@/lib/visitor/visitor";
 import Panel from "@/components/primitives/Panel";
 import SectionHeading from "@/components/primitives/SectionHeading";
 import Tabs from "@/components/primitives/Tabs";
@@ -55,6 +61,13 @@ const readBoardRows = async (symbol: string): Promise<SymbolBoardRead[] | null> 
     }
 };
 
+const StockNeedsAccount = () => (
+    <div className="space-y-4" data-stock-needs-account>
+        <PageTitle title={LOOK_COPY.stockTitle} subtitle={LOOK_COPY.stockBody}/>
+        <Link href="/strategies" className={actionButton({size: 'md', className: 'inline-block'})}>{LOOK_COPY.stockLink}</Link>
+    </div>
+);
+
 const StockDetailsPage = async ({params, searchParams}: StockDetailsPageProps) => {
     const user = await requireUser();
     const userId = user.id;
@@ -65,9 +78,12 @@ const StockDetailsPage = async ({params, searchParams}: StockDetailsPageProps) =
     const reference = REFERENCE.find((r) => r.id === view) ?? REFERENCE[0];
     const path = `/stocks/${encodeURIComponent(symbol)}`;
 
+    // Before anything is asked of a data provider: a visitor opens the stocks the app follows.
+    if (isVisitor(userId) && !visitorMayOpenStock(symbol)) return <StockNeedsAccount/>;
+
     // The strategies are the owner's alone (lib/lab/owner.ts): for anyone else none watches a symbol,
     // so the page reads no board and shows no "What the rules see".
-    const watching = isLabOwner(user.email) ? strategiesWatching(symbol) : [];
+    const watching = seesOwnerParts(user) ? strategiesWatching(symbol) : [];
     const [profile, quote, inWatchlist, topics, financials, boardRows] = await Promise.all([
         getCompanyProfile(symbol),
         getSheetQuote(symbol),

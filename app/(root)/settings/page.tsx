@@ -1,7 +1,7 @@
 import type {Metadata} from "next";
 import Link from "next/link";
 import {redirect} from "next/navigation";
-import {getSessionUser} from "@/lib/auth/session";
+import {getReader} from "@/lib/auth/session";
 import {getNotificationPreferences} from "@/lib/settings/preferences-store";
 import AppearanceSettings from "@/components/settings/AppearanceSettings";
 import NotificationSettings from "@/components/settings/NotificationSettings";
@@ -15,10 +15,11 @@ import NewsFeedSettings from "@/components/settings/NewsFeedSettings";
 import {getNewsFeedPrefs} from "@/lib/news/feed-store";
 import {getCachedTopicsOverview} from "@/lib/topics/store";
 import {getVisibleLayout} from "@/lib/dashboard/availability";
-import {isLabOwner} from "@/lib/lab/owner";
+import {seesOwnerParts} from "@/lib/lab/owner";
 import Panel from "@/components/primitives/Panel";
 import {cn} from "@/lib/utils";
 import type {User} from "@/lib/auth/types";
+import {isVisitor} from "@/lib/visitor/visitor";
 import {isBrokerOwner} from "@/lib/broker/config";
 import {getBrokerView} from "@/lib/broker/page-store";
 import BrokerSettings from "@/components/settings/BrokerSettings";
@@ -43,7 +44,10 @@ const SECTIONS = [
 
 type SectionId = (typeof SECTIONS)[number]['id'];
 const OWNER_SECTIONS: readonly SectionId[] = ['broker'];
-const sectionsFor = (user: User) => SECTIONS.filter((s) => !OWNER_SECTIONS.includes(s.id) || isBrokerOwner(user.email));
+// What belongs to a person with an address and a password: a visitor (lib/visitor/visitor.ts) has neither.
+const ACCOUNT_SECTIONS: readonly SectionId[] = ['notifications', 'account'];
+const sectionsFor = (user: User) => SECTIONS.filter((s) =>
+    (!OWNER_SECTIONS.includes(s.id) || isBrokerOwner(user.email)) && (!ACCOUNT_SECTIONS.includes(s.id) || !isVisitor(user.id)));
 const SECTION_IDS: readonly string[] = SECTIONS.map((s) => s.id);
 const hrefOf = (id: SectionId) => (id === SECTIONS[0].id ? '/settings' : `/settings?tab=${id}`);
 
@@ -62,7 +66,7 @@ const Section = async ({id, user}: {id: SectionId; user: User}) => {
             return <AppearanceSettings />;
         case 'dashboard': {
             // The same view as the dashboard.
-            const {layout, availableIds} = await getVisibleLayout(user.id, isLabOwner(user.email));
+            const {layout, availableIds} = await getVisibleLayout(user.id, seesOwnerParts(user));
             return <DashboardSettings initialLayout={layout} availableIds={availableIds} />;
         }
         case 'notifications':
@@ -75,7 +79,7 @@ const Section = async ({id, user}: {id: SectionId; user: User}) => {
 };
 
 const SettingsPage = async ({searchParams}: SettingsPageProps) => {
-    const user = await getSessionUser();
+    const user = await getReader();
     if (!user) redirect('/sign-in');
 
     const {tab} = await searchParams;

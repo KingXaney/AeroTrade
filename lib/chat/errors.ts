@@ -19,7 +19,7 @@ export type ChatErrorCode =
 type Spec = {status: number; message: string};
 
 const SPECS: Record<ChatErrorCode, Spec> = {
-    unauthorized: {status: 401, message: 'Your session expired. Sign in again to keep chatting.'},
+    unauthorized: {status: 401, message: 'The assistant answers people who are signed in. Sign in, or create a free account, to ask it.'},
     bad_request: {status: 400, message: "That message couldn't be sent. Try rephrasing it."},
     conversation_too_long: {
         status: 413,

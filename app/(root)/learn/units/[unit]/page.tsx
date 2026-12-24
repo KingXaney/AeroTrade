@@ -1,8 +1,8 @@
 import type {Metadata} from "next";
 import Link from "next/link";
 import {notFound, redirect} from "next/navigation";
-import {getSessionUser} from "@/lib/auth/session";
-import {isLabOwner} from "@/lib/lab/owner";
+import {getReader} from "@/lib/auth/session";
+import {seesOwnerParts} from "@/lib/lab/owner";
 import {getUnitProgress} from "@/lib/lab/page-store";
 import {plannedCountByTrack, unitById, unitsOf} from "@/lib/lab/registry";
 import {LAB_COPY} from "@/lib/learn/copy/lab";
@@ -33,9 +33,9 @@ export const generateMetadata = async ({params}: UnitPageProps): Promise<Metadat
 };
 
 const UnitPage = async ({params}: UnitPageProps) => {
-    const user = await getSessionUser();
+    const user = await getReader();
     if (!user) redirect('/sign-in');
-    if (!isLabOwner(user.email)) redirect('/games');
+    if (!seesOwnerParts(user)) redirect('/games');
     const {unit: id} = await params;
     const unit = unitById(id);
     if (!unit) notFound();

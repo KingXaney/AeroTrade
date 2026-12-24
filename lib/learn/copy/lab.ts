@@ -2,6 +2,7 @@
 // empty state. Every sentence is held to the 'copy' tier of lib/learn/banned.ts by
 // lib/learn/__tests__/lab-copy.test.ts; the units themselves are the bank in ./lab/ (server-only).
 
+import {OWNER_ONLY} from "@/lib/learn/copy/look";
 import type {LabTrack} from "@/lib/learn/copy/lab/types";
 import type {LabHudId, LabPanelId} from "@/lib/lab/layout";
 import {isLabWidgetId, type LabWidgetId} from "@/lib/lab/widgets";
@@ -202,7 +203,7 @@ export const LAB_COPY = {
     trackOf: (track: LabTrack, number: number, total: number): string => `${LAB_TRACK_LABELS[track]} · unit ${number} of ${total}`,
 
     // Actions.
-    notSignedIn: 'Not authenticated',
+    notSignedIn: OWNER_ONLY,
     notOwner: 'The lab is not open to this account',
     invalid: 'Not something the lab knows',
     notSaved: 'That could not be saved just now',

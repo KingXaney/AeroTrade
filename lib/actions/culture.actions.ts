@@ -7,6 +7,7 @@
 // counter and revalidates the pages that print the enrolment.
 
 import {revalidatePath} from "next/cache";
+import {OWNER_ONLY} from "@/lib/learn/copy/look";
 import {z} from "zod";
 import {getOwnerUserId} from "@/lib/auth/session";
 import {createPaperAccount} from "@/lib/actions/accounts.actions";
@@ -42,7 +43,7 @@ const revalidateFollowPaths = () => {
 // action begins here.
 const begin = async <T>(schema: z.ZodType<T>, input: unknown): Promise<{userId: string; data: T} | {error: string}> => {
     const userId = await getOwnerUserId();
-    if (!userId) return {error: 'Not authenticated'};
+    if (!userId) return {error: OWNER_ONLY};
     const parsed = schema.safeParse(input);
     if (!parsed.success) return {error: CULTURE_FOLLOW_COPY.unknownPicker};
     if (!(await takeRateLimit(`culture:follow:${userId}`, FOLLOW_ACTIONS_PER_MINUTE, 60_000))) return {error: CULTURE_FOLLOW_COPY.tooFast};

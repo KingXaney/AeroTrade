@@ -2,10 +2,11 @@
 // reaches lib/auth/server.ts, whose top-level await needs a database — tests mock this module.
 // Not 'use server': these take nothing from a caller, but they are not client endpoints either.
 
-import {headers} from "next/headers";
+import {cookies, headers} from "next/headers";
 import {redirect} from "next/navigation";
 import {auth} from "@/lib/auth/server";
-import {isLabOwner} from "@/lib/lab/owner";
+import {isLabOwner, seesOwnerParts} from "@/lib/lab/owner";
+import {VISITOR, VISITOR_COOKIE, hasVisitorCookie} from "@/lib/visitor/visitor";
 import type {User} from '@/lib/auth/types';
 
 // The signed-in user as the (root) layout hands it to the shell, or null when signed out.
@@ -14,6 +15,17 @@ export const getSessionUser = async (): Promise<User | null> => {
     const session = await auth.api.getSession({headers: await headers()});
     if (!session?.user) return null;
     return {id: session.user.id, name: session.user.name, email: session.user.email};
+};
+
+// Who a page is drawn for: the signed-in user, else a visitor who pressed "Take a look"
+// (lib/visitor/visitor.ts), else null. For pages and layouts, and the few routes that only read —
+// never for an action: the functions below answer "signed out" to a visitor, which is what keeps
+// the sample account from being changed. lib/visitor/__tests__/reader-guard.test.ts lists who may
+// call this and the require* functions.
+export const getReader = async (): Promise<User | null> => {
+    const user = await getSessionUser();
+    if (user) return user;
+    return hasVisitorCookie((await cookies()).get(VISITOR_COOKIE)?.value) ? {...VISITOR} : null;
 };
 
 // For actions and routes: a failed session read is logged and reads as signed out.
@@ -38,26 +50,27 @@ export const getCurrentUser = async (): Promise<User | null> => {
     }
 };
 
-// For pages: the signed-in user's id, or a redirect to /sign-in.
-export const requireUserId = async (): Promise<string> => {
-    const userId = await getCurrentUserId();
-    if (!userId) redirect('/sign-in');
-    return userId;
-};
+// For pages: the reader's id — a signed-in user's, or the visitor's — or a redirect to /sign-in.
+export const requireUserId = async (): Promise<string> => (await requireUser()).id;
 
-// For pages that show the owner more than anyone else (lib/lab/owner.ts): the signed-in user with
-// their email, or a redirect to /sign-in.
+// For pages that show the owner more than anyone else (lib/lab/owner.seesOwnerParts): the reader
+// with their email, or a redirect to /sign-in. A failed session read is logged and reads as signed
+// out.
 export const requireUser = async (): Promise<User> => {
-    const user = await getCurrentUser();
+    const user = await getReader().catch((error: unknown) => {
+        console.error('Error reading session:', error);
+        return null;
+    });
     if (!user) redirect('/sign-in');
     return user;
 };
 
-// For the owner's own pages — both brains, the trading agent world, the strategies: the owner, a
-// redirect to /sign-in when signed out, or Home for anyone else, where nothing links to them.
+// For the owner's own pages — both brains, the trading agent world, the strategies: the owner or a
+// visitor, a redirect to /sign-in when signed out, or Home for any other account, where nothing
+// links to them.
 export const requireOwner = async (): Promise<User> => {
     const user = await requireUser();
-    if (!isLabOwner(user.email)) redirect('/');
+    if (!seesOwnerParts(user)) redirect('/');
     return user;
 };
 

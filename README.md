@@ -11,11 +11,15 @@ Follow the topics you care about, test trading strategies with virtual money, an
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6)
 ![Tests](https://img.shields.io/badge/tests-2189%20passing-brightgreen)
 
+**[Take a look →](https://aerotrading.vercel.app/look)** The whole app, live, with no sign-up.
+
 <img src="docs/screenshots/home.png" alt="AeroTrade Home: your accounts, the next step, your topics and the next lesson, beside a slim icon rail" width="900">
 
 </div>
 
 ## What it does
+
+**Open to anyone.** "Take a look" on the front page opens every section — the strategies, both brains and the agents' office included — on a sample account, with no sign-up. A visitor is a fixed reader with no session, so nothing they press can write: pages may ask who is reading, actions may only ask who is signed in, and a test keeps it that way.
 
 **A front door and a home.** A visitor sees what AeroTrade is before making an account — its hero is a 3D terrain of SPY's momentum over the last year, one row per lookback from a week to a year, drawn from Tiingo's end-of-day prices (or, without a key, the app's own stored closes) and refreshed once an hour, that turns, flattens and answers a hover with the session under it; after sign-in, Home opens on your accounts under one total and one thing to look at next, then the same terrain as a strip that expands in place, what changed in your topics, the morning's briefing and the next lesson. Navigation is five icons on a slim rail (seven for the owner), with a section's other pages as tabs above the page.
 

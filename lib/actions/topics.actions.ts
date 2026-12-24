@@ -1,6 +1,7 @@
 'use server';
 
 import {revalidatePath} from "next/cache";
+import {SIGN_IN_NEEDED} from "@/lib/learn/copy/look";
 import {isValidObjectId} from "mongoose";
 import {connectToDatabase} from "@/database/mongoose";
 import Topic, {type TopicDoc} from "@/database/models/topic.model";
@@ -31,7 +32,7 @@ const revalidateTopics = () => {
 
 export const createTopic = async (input: unknown): Promise<TopicResult> => {
     const userId = await getCurrentUserId();
-    if (!userId) return {success: false, message: 'Not authenticated'};
+    if (!userId) return {success: false, message: SIGN_IN_NEEDED};
 
     try {
         await connectToDatabase();
@@ -53,7 +54,7 @@ export const createTopic = async (input: unknown): Promise<TopicResult> => {
 // queueing it — so picking all eight starters silently left two never fetched.
 export const followStarterTopics = async (inputs: unknown): Promise<FollowTopicsResult> => {
     const userId = await getCurrentUserId();
-    if (!userId) return {success: false, message: 'Not authenticated', created: 0, firstSlug: null};
+    if (!userId) return {success: false, message: SIGN_IN_NEEDED, created: 0, firstSlug: null};
     if (!Array.isArray(inputs) || inputs.length === 0) {
         return {success: false, message: 'Pick at least one topic to follow.', created: 0, firstSlug: null};
     }
@@ -91,7 +92,7 @@ export const followStarterTopics = async (inputs: unknown): Promise<FollowTopics
 // any topic already exists, so a double click is a no-op rather than six duplicate errors.
 export const restoreDefaultTopics = async (): Promise<FollowTopicsResult> => {
     const userId = await getCurrentUserId();
-    if (!userId) return {success: false, message: 'Not authenticated', created: 0, firstSlug: null};
+    if (!userId) return {success: false, message: SIGN_IN_NEEDED, created: 0, firstSlug: null};
 
     try {
         await connectToDatabase();
@@ -107,7 +108,7 @@ export const restoreDefaultTopics = async (): Promise<FollowTopicsResult> => {
 
 export const updateTopic = async (topicId: string, input: unknown): Promise<TopicResult> => {
     const userId = await getCurrentUserId();
-    if (!userId) return {success: false, message: 'Not authenticated'};
+    if (!userId) return {success: false, message: SIGN_IN_NEEDED};
     if (!isValidObjectId(topicId)) return {success: false, message: 'Unknown topic'};
 
     const parsed = parseTopicInput(input);
@@ -145,7 +146,7 @@ export const updateTopic = async (topicId: string, input: unknown): Promise<Topi
 
 export const deleteTopic = async (topicId: string): Promise<ActionResult> => {
     const userId = await getCurrentUserId();
-    if (!userId) return {success: false, message: 'Not authenticated'};
+    if (!userId) return {success: false, message: SIGN_IN_NEEDED};
     if (!isValidObjectId(topicId)) return {success: false, message: 'Unknown topic'};
 
     try {
@@ -166,7 +167,7 @@ export const deleteTopic = async (topicId: string): Promise<ActionResult> => {
 
 export const markTopicSeen = async (topicId: string): Promise<ActionResult> => {
     const userId = await getCurrentUserId();
-    if (!userId) return {success: false, message: 'Not authenticated'};
+    if (!userId) return {success: false, message: SIGN_IN_NEEDED};
     if (!isValidObjectId(topicId)) return {success: false, message: 'Unknown topic'};
     try {
         await connectToDatabase();
@@ -184,7 +185,7 @@ export const markTopicSeen = async (topicId: string): Promise<ActionResult> => {
 // this returned "Refresh queued" with the ten minutes already spent.
 export const requestTopicRefreshAction = async (topicId: string): Promise<RefreshTopicResult> => {
     const userId = await getCurrentUserId();
-    if (!userId) return {success: false, message: 'Not authenticated'};
+    if (!userId) return {success: false, message: SIGN_IN_NEEDED};
     if (!isValidObjectId(topicId)) return {success: false, message: 'Unknown topic'};
     try {
         await connectToDatabase();
@@ -227,7 +228,7 @@ export const fetchTopicFeedPage = async (
     {topicId, before, limit = 20}: {topicId: string; before?: number; limit?: number},
 ): Promise<TopicFeedPageResult> => {
     const userId = await getCurrentUserId();
-    if (!userId) return {success: false, message: 'Not authenticated', articles: []};
+    if (!userId) return {success: false, message: SIGN_IN_NEEDED, articles: []};
     if (!isValidObjectId(topicId)) return {success: false, message: 'Unknown topic', articles: []};
     try {
         await connectToDatabase();

@@ -21,11 +21,13 @@ own so it loads only beside the files its `paths:` name. A `### name` in the tex
 feature's file in this folder; Shared, owner and the numbered invariants are in `AGENTS.md`;
 the map is `docs/MAP.md`.
 
-- `lib/auth/session` is the one session read: `getSessionUser` (the shell's User),
+- `lib/auth/session` is the one session read: `getSessionUser` (the signed-in User), `getReader` (who a
+  page is drawn for: that user, else a visitor taking a look round, ### landing — pages only, never an
+  action),
   `getCurrentUserId` (actions and routes), `getCurrentUser` (an action that gates on who the person
   is — the owner's lab — reads the email through it), `requireUserId` (pages — signed out redirects
   to /sign-in), `requireUser` (a page that shows the owner more), `requireOwner` (the owner's own
-  pages — anyone else is sent Home) and `getOwnerUserId` (the owner's actions and routes — anyone
+  pages — a visitor is shown them, any other account is sent Home) and `getOwnerUserId` (the owner's actions and routes — anyone
   else reads as signed out).
 - The server actions keep their own rate limits — better-auth's `rateLimit` never runs on this
   app's `auth.api.*` path — all counted by `lib/rate-limit.takeRateLimit`, the one Mongo counter.

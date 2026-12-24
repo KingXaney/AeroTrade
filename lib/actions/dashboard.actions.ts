@@ -1,6 +1,7 @@
 'use server';
 
 import {connectToDatabase} from "@/database/mongoose";
+import {SIGN_IN_NEEDED} from "@/lib/learn/copy/look";
 import {getCurrentUserId} from "@/lib/auth/session";
 import {unsetPreference, upsertPreferences} from "@/lib/settings/preferences-store";
 import {DashboardLayoutSchema, normalizeLayout, resetLayout, type DashboardLayout} from "@/lib/dashboard/layout";
@@ -15,7 +16,7 @@ type LayoutResult = ActionResult & {layout?: DashboardLayout};
 
 export const saveDashboardLayout = async (input: unknown): Promise<LayoutResult> => {
     const userId = await getCurrentUserId();
-    if (!userId) return {success: false, message: 'Not authenticated'};
+    if (!userId) return {success: false, message: SIGN_IN_NEEDED};
 
     const parsed = DashboardLayoutSchema.safeParse(input);
     if (!parsed.success) return {success: false, message: 'Invalid layout'};
@@ -33,7 +34,7 @@ export const saveDashboardLayout = async (input: unknown): Promise<LayoutResult>
 
 export const resetDashboardLayout = async (): Promise<LayoutResult> => {
     const userId = await getCurrentUserId();
-    if (!userId) return {success: false, message: 'Not authenticated'};
+    if (!userId) return {success: false, message: SIGN_IN_NEEDED};
     try {
         await connectToDatabase();
         await unsetPreference(userId, 'dashboardLayout');

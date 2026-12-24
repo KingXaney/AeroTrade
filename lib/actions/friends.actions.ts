@@ -1,6 +1,7 @@
 'use server';
 
 import {revalidatePath} from "next/cache";
+import {SIGN_IN_NEEDED} from "@/lib/learn/copy/look";
 import {Types} from "mongoose";
 import {connectToDatabase} from "@/database/mongoose";
 import Friendship from "@/database/models/friendship.model";
@@ -22,7 +23,7 @@ import type {ActionResult} from '@/lib/actions/types';
 export const sendFriendRequest = async (email: string): Promise<ActionResult> => {
     try {
         const userId = await getCurrentUserId();
-        if (!userId) return {success: false, message: 'Not authenticated'};
+        if (!userId) return {success: false, message: SIGN_IN_NEEDED};
         if (!(await withinFriendRequestLimit(userId, takeRateLimit))) return {success: false, message: FRIEND_REQUEST_COPY.tooFast};
 
         await connectToDatabase();
@@ -58,7 +59,7 @@ export const sendFriendRequest = async (email: string): Promise<ActionResult> =>
 export const respondToFriendRequest = async (friendshipId: string, accept: boolean): Promise<ActionResult> => {
     try {
         const userId = await getCurrentUserId();
-        if (!userId) return {success: false, message: 'Not authenticated'};
+        if (!userId) return {success: false, message: SIGN_IN_NEEDED};
         if (!Types.ObjectId.isValid(friendshipId)) return {success: false, message: 'Invalid request'};
 
         await connectToDatabase();
@@ -84,7 +85,7 @@ export const respondToFriendRequest = async (friendshipId: string, accept: boole
 export const removeFriend = async (friendshipId: string): Promise<ActionResult> => {
     try {
         const userId = await getCurrentUserId();
-        if (!userId) return {success: false, message: 'Not authenticated'};
+        if (!userId) return {success: false, message: SIGN_IN_NEEDED};
         if (!Types.ObjectId.isValid(friendshipId)) return {success: false, message: 'Invalid request'};
 
         await connectToDatabase();

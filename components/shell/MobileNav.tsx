@@ -7,6 +7,7 @@ import {Sheet, SheetContent, SheetTrigger} from "@/components/primitives/Sheet";
 import NavList from "@/components/shell/NavList";
 import {useNewsSeen} from "@/components/shell/useNewsSeen";
 import {useSignOut} from "@/components/shell/useSignOut";
+import {LOOK_COPY} from "@/lib/learn/copy/look";
 import type {NavBadges, NavSection} from "@/lib/shell/navigation";
 
 // Below lg there is no rail, so this drawer stands in for it: the same sections from the same
@@ -18,7 +19,7 @@ import type {NavBadges, NavSection} from "@/lib/shell/navigation";
 // lands while no row exists to hear it. This component sits in the header for the whole session,
 // as the rail does, so a drawer opened after the stamp starts cleared instead of printing the
 // layout's stale count.
-const MobileNav = ({badges, sections}: {badges?: NavBadges; sections?: readonly NavSection[]}) => {
+const MobileNav = ({badges, sections, visitor = false}: {badges?: NavBadges; sections?: readonly NavSection[]; visitor?: boolean}) => {
     const pathname = usePathname();
     const [open, setOpen] = useState(false);
     const signOut = useSignOut();
@@ -57,16 +58,24 @@ const MobileNav = ({badges, sections}: {badges?: NavBadges; sections?: readonly 
                 </div>
 
                 <div className="mt-auto p-4 border-t border-line-strong/15">
-                    <button
-                        type="button"
-                        onClick={async () => {
-                            if (await signOut()) setOpen(false);
-                        }}
-                        className="control-type w-full flex items-center gap-4 px-4 py-2 text-fg-soft hover:text-negative transition-colors text-xs"
-                    >
-                        <span className="material-symbols-outlined text-sm">logout</span>
-                        <span>Logout</span>
-                    </button>
+                    {visitor ? (
+                        // A plain link: the route ends the visit, so it is never prefetched.
+                        <a href="/look/leave" className="control-type w-full flex items-center gap-4 px-4 py-2 text-fg-soft hover:text-fg transition-colors text-xs">
+                            <span className="material-symbols-outlined text-sm" aria-hidden="true">logout</span>
+                            <span>{LOOK_COPY.leave}</span>
+                        </a>
+                    ) : (
+                        <button
+                            type="button"
+                            onClick={async () => {
+                                if (await signOut()) setOpen(false);
+                            }}
+                            className="control-type w-full flex items-center gap-4 px-4 py-2 text-fg-soft hover:text-negative transition-colors text-xs"
+                        >
+                            <span className="material-symbols-outlined text-sm">logout</span>
+                            <span>Logout</span>
+                        </button>
+                    )}
                 </div>
             </SheetContent>
         </Sheet>

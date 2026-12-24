@@ -1,6 +1,7 @@
 'use server';
 
 import {connectToDatabase} from "@/database/mongoose";
+import {SIGN_IN_NEEDED} from "@/lib/learn/copy/look";
 import {getCurrentUserId} from "@/lib/auth/session";
 import {unsetPreference, upsertPreferences} from "@/lib/settings/preferences-store";
 import {defaultNewsFeed, isDefaultNewsFeed, NewsFeedSchema, normalizeNewsFeed, type NewsFeedPrefs} from "@/lib/news/feed-prefs";
@@ -16,7 +17,7 @@ type NewsFeedSaveResult = ActionResult & {feed?: NewsFeedPrefs};
 
 export const saveNewsFeed = async (input: unknown): Promise<NewsFeedSaveResult> => {
     const userId = await getCurrentUserId();
-    if (!userId) return {success: false, message: 'Not authenticated'};
+    if (!userId) return {success: false, message: SIGN_IN_NEEDED};
 
     const parsed = NewsFeedSchema.safeParse(input);
     if (!parsed.success) return {success: false, message: formatIssue(parsed.error)};
@@ -37,7 +38,7 @@ export const saveNewsFeed = async (input: unknown): Promise<NewsFeedSaveResult> 
 
 export const resetNewsFeed = async (): Promise<NewsFeedSaveResult> => {
     const userId = await getCurrentUserId();
-    if (!userId) return {success: false, message: 'Not authenticated'};
+    if (!userId) return {success: false, message: SIGN_IN_NEEDED};
     try {
         await connectToDatabase();
         await unsetPreference(userId, 'newsFeed');
@@ -53,7 +54,7 @@ export const resetNewsFeed = async (): Promise<NewsFeedSaveResult> => {
 // A topic's own page stamps the topic instead (lib/actions/topics.actions.markTopicSeen).
 export const markNewsSeen = async (): Promise<ActionResult> => {
     const userId = await getCurrentUserId();
-    if (!userId) return {success: false, message: 'Not authenticated'};
+    if (!userId) return {success: false, message: SIGN_IN_NEEDED};
     try {
         await connectToDatabase();
         await upsertPreferences(userId, {$set: {newsSeenAt: new Date(), updatedAt: new Date()}});

@@ -1,5 +1,6 @@
 import {NextResponse} from "next/server";
-import {getOwnerUserId} from "@/lib/auth/session";
+import {getReader} from "@/lib/auth/session";
+import {seesOwnerParts} from "@/lib/lab/owner";
 import {getStrategyLedger} from "@/lib/strategies/page-store";
 import {csvDownloadHeaders, tradesCsv, tradesCsvFilename} from "@/lib/trading/csv";
 import {getEasternDateString} from "@/lib/dates";
@@ -7,9 +8,11 @@ import {getEasternDateString} from "@/lib/dates";
 // One quant strategy's live fills as a CSV download: its system account's current epoch, in
 // the account export's columns (tradesCsv), named for the strategy and the Eastern date. The
 // account belongs to the sentinel owner, so the account export's ownership check can never
-// pass for it; the app's owner may read these (lib/lab/owner.ts), as only they have the strategy pages.
+// pass for it; whoever has the strategy pages may read these (lib/lab/owner.seesOwnerParts): the app's owner,
+// and a visitor (lib/visitor/visitor.ts) — it reads and writes nothing.
 export async function GET(_request: Request, {params}: {params: Promise<{slug: string}>}) {
-    if (!(await getOwnerUserId())) {
+    const reader = await getReader();
+    if (!reader || !seesOwnerParts(reader)) {
         return NextResponse.json({error: 'Not authenticated'}, {status: 401});
     }
 

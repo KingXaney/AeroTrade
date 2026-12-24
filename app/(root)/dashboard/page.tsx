@@ -2,7 +2,7 @@ import type {Metadata} from "next";
 import {cookies} from "next/headers";
 import type {ReactNode} from "react";
 import {requireUser} from "@/lib/auth/session";
-import {isLabOwner} from "@/lib/lab/owner";
+import {seesOwnerParts} from "@/lib/lab/owner";
 import {getPortfoliosForUser} from "@/lib/trading/valuation";
 import {resolveDataKeys, type WidgetId} from "@/lib/dashboard/catalog";
 import {layoutFingerprint} from "@/lib/dashboard/layout";
@@ -29,7 +29,7 @@ const Dashboard = async ({searchParams}: DashboardProps) => {
     const userId = user.id;
 
     const {customize, account} = await searchParams;
-    const owner = isLabOwner(user.email);
+    const owner = seesOwnerParts(user);
     const ctx: LoaderCtx = {userId, owner, preferredAccountId: preferredAccountId(account, await cookies())};
 
     // Portfolios are cache()-deduped with the (root) layout and the availability read, so this

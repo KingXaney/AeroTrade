@@ -1,3 +1,5 @@
+import {visitorStrategies} from "@/lib/visitor/redact";
+import {isVisitor} from "@/lib/visitor/visitor";
 import type {Metadata} from "next";
 import {requireOwner} from "@/lib/auth/session";
 import {marketStatus} from "@/lib/prices/market-hours";
@@ -16,7 +18,7 @@ import {STRATEGIES_PAGE_COPY} from "@/lib/learn/copy/strategies";
 export const metadata: Metadata = {title: "Strategies"};
 
 const StrategiesPage = async () => {
-    // The owner's alone (lib/lab/owner.ts): anyone else is sent Home.
+    // The owner's, and a visitor's to look at (lib/lab/owner.ts): any other account is sent Home.
     const {id: userId} = await requireOwner();
 
     const [leaderboard, status] = await Promise.all([
@@ -38,7 +40,7 @@ const StrategiesPage = async () => {
                 subtitle={STRATEGIES_PAGE_COPY.subtitle}
             />
 
-            <StrategyStatusStrip status={status} />
+            <StrategyStatusStrip status={isVisitor(userId) ? visitorStrategies(status) : status} />
 
             <Panel>
                 <div className="flex items-center justify-between mb-4 gap-3">

@@ -1,6 +1,7 @@
 'use server';
 
 import {revalidatePath} from "next/cache";
+import {SIGN_IN_NEEDED} from "@/lib/learn/copy/look";
 import {getCurrentUserId} from "@/lib/auth/session";
 import {ORDER_COPY} from "@/lib/learn/copy/trade";
 import {withinOrderLimit} from "@/lib/prices/action-limits";
@@ -33,7 +34,7 @@ export const placeOrder = async (
     {symbol, side, quantity, accountId, note}: {symbol: string; side: 'buy' | 'sell'; quantity: number; accountId: string; note?: unknown},
 ): Promise<ActionResult> => {
     const userId = await getCurrentUserId();
-    if (!userId) return {success: false, message: 'Not authenticated'};
+    if (!userId) return {success: false, message: SIGN_IN_NEEDED};
     // A counter that cannot be written (a failover, a dropped connection) is an order that did
     // not go through, and is said as one: both tickets wait on this answer with no catch of their own.
     let within: boolean;
@@ -55,7 +56,7 @@ export const placeOrder = async (
 // (lib/trading/close-out.ts decides whether it has; the arguments arrive unchecked).
 export const closeOutHolding = async ({accountId, symbol}: {accountId: unknown; symbol: unknown}): Promise<ActionResult> => {
     const userId = await getCurrentUserId();
-    if (!userId) return {success: false, message: 'Not authenticated'};
+    if (!userId) return {success: false, message: SIGN_IN_NEEDED};
     if (typeof accountId !== 'string' || typeof symbol !== 'string' || symbol.length > 24) return {success: false, message: 'Account not found'};
 
     const result = await closeOutGoneHolding(userId, {accountId, symbol});

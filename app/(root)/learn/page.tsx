@@ -3,8 +3,8 @@ import type {ReactNode} from "react";
 import Link from "next/link";
 import {redirect} from "next/navigation";
 import {Settings2} from "lucide-react";
-import {getSessionUser} from "@/lib/auth/session";
-import {isLabOwner} from "@/lib/lab/owner";
+import {getReader} from "@/lib/auth/session";
+import {seesOwnerParts} from "@/lib/lab/owner";
 import {getLabView} from "@/lib/lab/page-store";
 import {gamesOf, type LabHudId} from "@/lib/lab/layout";
 import {LAB_WIDGET_IDS} from "@/lib/lab/widgets";
@@ -252,12 +252,12 @@ const LibraryView = ({view}: {view: LabView}) => (
 );
 
 const LearnPage = async ({searchParams}: LearnPageProps) => {
-    const user = await getSessionUser();
+    const user = await getReader();
     if (!user) redirect('/sign-in');
     const {tab, view: viewParam, arrange} = await searchParams;
     const legacyGlossaryTab = tab === 'glossary';
 
-    if (!isLabOwner(user.email)) return <LearnRedirect fallback="/games" legacyGlossaryTab={legacyGlossaryTab}/>;
+    if (!seesOwnerParts(user)) return <LearnRedirect fallback="/games" legacyGlossaryTab={legacyGlossaryTab}/>;
 
     const view = await getLabView(user.id);
     const arranging = arrange === '1';

@@ -206,7 +206,9 @@ try {
         check('Approve completes the session: the job fills at once for a manual run', Boolean(completed), JSON.stringify(await floor()));
         const fill = await page.locator('[data-aw-fill="AAPL"]').innerText().catch(() => '');
         check('the fill is refused for want of a live price, and says so', await page.locator('[data-aw-fill="AAPL"][data-ok="false"]').count() === 1 && /live price/.test(fill), fill);
-        check('the decision names the owner', (await page.locator('[data-aw-approval-state="approved"]').innerText()).includes(OWNER_EMAIL));
+        // Who decided is "the owner" for every reader, the owner too: the address never reaches a page.
+        const decision = await page.locator('[data-aw-approval-state="approved"]').innerText();
+        check('the decision says the owner approved it, and their address is not on the line', /Approved by the owner at /.test(decision) && !decision.includes(OWNER_EMAIL), decision);
         const stamped = await pollUntil(async () => {
             const row = await db.collection('jobruns').findOne({jobId: JOB});
             return /approved by the owner; 0\/1 order\(s\) filled; 1 failed/.test(row?.lastMessage ?? '') ? row : null;

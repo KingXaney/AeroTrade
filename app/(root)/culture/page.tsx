@@ -11,6 +11,7 @@ import PickerComparison from "@/components/culture/PickerComparison";
 import SignalCheck from "@/components/culture/SignalCheck";
 import RisingBrands from "@/components/culture/RisingBrands";
 import SuggestedBrands from "@/components/culture/SuggestedBrands";
+import {viewsFor} from "@/lib/visitor/redact";
 import Panel from "@/components/primitives/Panel";
 import PageTitle from "@/components/primitives/PageTitle";
 import SectionHeading from "@/components/primitives/SectionHeading";
@@ -32,7 +33,7 @@ const VIEW_IDS = ['brands', 'picks', 'system'] as const;
 type ViewId = (typeof VIEW_IDS)[number];
 const isView = (value: unknown): value is ViewId => typeof value === 'string' && (VIEW_IDS as readonly string[]).includes(value);
 
-const TABS = VIEW_IDS.map((id) => ({id, label: CULTURE_COPY.views[id], href: id === 'brands' ? '/culture' : `/culture?view=${id}`}));
+const tabsOf = (views: readonly ViewId[]) => views.map((id) => ({id, label: CULTURE_COPY.views[id], href: id === 'brands' ? '/culture' : `/culture?view=${id}`}));
 
 type CulturePageProps = {
     searchParams: Promise<{brand?: string; view?: string}>;
@@ -104,17 +105,19 @@ const SystemView = async () => {
 };
 
 const CulturePage = async ({searchParams}: CulturePageProps) => {
-    // The owner's alone (lib/lab/owner.ts): anyone else is sent Home.
+    // The owner's, and a visitor's to look at (lib/lab/owner.ts): any other account is sent Home.
     const {id: userId} = await requireOwner();
 
     const {brand, view: viewParam} = await searchParams;
     // An evidence link (?brand=) always means the brands view, whatever else the URL says.
-    const view: ViewId = !brand && isView(viewParam) ? viewParam : 'brands';
+    // Whether the jobs ran is the owner's to see, with the jobs' own words (lib/visitor/redact.ts).
+    const views = viewsFor(VIEW_IDS, userId);
+    const view: ViewId = !brand && isView(viewParam) && views.includes(viewParam) ? viewParam : 'brands';
 
     return (
         <div className="space-y-4">
             <PageTitle title="Culture Brain" subtitle={CULTURE_COPY.pageSubtitle} />
-            <Tabs tabs={TABS} active={view} label="Culture Brain views" />
+            <Tabs tabs={tabsOf(views)} active={view} label="Culture Brain views" />
 
             {view === 'brands' && <BrandsView brandId={brand ?? null} />}
             {view === 'picks' && <PicksView userId={userId} />}

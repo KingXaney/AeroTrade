@@ -17,18 +17,20 @@ type HeaderProps = {
     navPages?: readonly NavDestination[];
     /** The lab's owner (lib/lab/owner.ts): the account menu then offers the lab's layout, and ⌘K the owner's glossary terms. */
     owner?: boolean;
+    /** Someone taking a look round (lib/visitor/visitor.ts): the account menu offers an account instead of one's own. */
+    visitor?: boolean;
 };
 
 // The top bar: where you are (the logo), how to get anywhere (search) and who you are (the
 // account menu). The sections live on the rail (components/shell/Rail.tsx) at lg and in the
 // drawer below it; the bar repeats none of them. `.header-bar` (app/globals.css) centres the
 // search in the bar from md, whatever the two sides' widths.
-function Header({user, initialStocks, initialTopics, navBadges, navSections, navPages, owner = false}: HeaderProps) {
+function Header({user, initialStocks, initialTopics, navBadges, navSections, navPages, owner = false, visitor = false}: HeaderProps) {
     return (
         <header className='header'>
             <div className='header-wrapper header-bar gap-3'>
                 <div className="flex items-center gap-3 shrink-0">
-                    <MobileNav badges={navBadges} sections={navSections}/>
+                    <MobileNav badges={navBadges} sections={navSections} visitor={visitor}/>
                     <Link href="/" className="flex items-center gap-2">
                         <span className="material-symbols-outlined text-brand-strong"
                               style={{ fontVariationSettings: "'FILL' 1" }}>
@@ -45,7 +47,7 @@ function Header({user, initialStocks, initialTopics, navBadges, navSections, nav
                 <SearchCommand renderAs="text" label="Search stocks, topics and pages" initialStocks={initialStocks} initialTopics={initialTopics} pages={navPages} owner={owner}/>
 
                 <div className="flex items-center gap-3 shrink-0">
-                    <UserDropdown user={user} friendRequests={navBadges.friendRequests ?? 0} owner={owner}/>
+                    <UserDropdown user={user} friendRequests={navBadges.friendRequests ?? 0} owner={owner} visitor={visitor}/>
                 </div>
             </div>
         </header>

@@ -11,20 +11,26 @@ import {
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
-import {LayoutGrid, LogOut, ChevronDown, Settings, Users} from "lucide-react";
+import {LayoutGrid, LogIn, LogOut, ChevronDown, Settings, UserPlus, Users} from "lucide-react";
 import {useSignOut} from "@/components/shell/useSignOut";
 import type {User} from '@/lib/auth/types';
 import {LAB_COPY} from "@/lib/learn/copy/lab";
+import {LOOK_COPY} from "@/lib/learn/copy/look";
+
+const ITEM = "group cursor-pointer rounded-md px-3 py-2 text-sm font-medium text-fg focus:!bg-brand-strong/8 focus:!text-brand transition-colors";
 
 // The account menu: the pages about the person (Friends, Settings), for the lab's owner the way
 // to arrange Today's cards (/learn?arrange=1 — a view of the lab, not a page of ACCOUNT_PAGES,
 // whose entries are page files), and Log out. A pending friend request shows as a dot on the
 // avatar — it used to be a badge on a sidebar row, and an ask nobody can see leaves both sides
 // waiting.
-function UserDropdown({user, friendRequests = 0, owner = false}: {user: User; friendRequests?: number; owner?: boolean}) {
+function UserDropdown({user, friendRequests = 0, owner = false, visitor = false}: {user: User; friendRequests?: number; owner?: boolean; visitor?: boolean}) {
     const handleSignOut = useSignOut();
 
-    const initial = user.name?.[0]?.toUpperCase() ?? '?';
+    // A visitor (lib/visitor/visitor.ts) has no name or address: the menu says what they are doing.
+    const name = visitor ? LOOK_COPY.menuName : user.name;
+    const detail = visitor ? LOOK_COPY.menuDetail : user.email;
+    const initial = name?.[0]?.toUpperCase() ?? '?';
 
     return (
         <DropdownMenu>
@@ -50,11 +56,11 @@ function UserDropdown({user, friendRequests = 0, owner = false}: {user: User; fr
                     {/* Search takes the bar's middle, so the name shows only where there is room for both. */}
                     <div className="hidden xl:flex flex-col items-start leading-tight whitespace-nowrap">
                         <span className="text-sm font-medium text-fg font-heading">
-                            {user.name}
+                            {name}
                         </span>
                         <span className="text-[10px] text-fg-muted font-mono"
                               style={{ letterSpacing: '0.02em' }}>
-                            Paper trading
+                            {visitor ? detail : 'Paper trading'}
                         </span>
                     </div>
                     <ChevronDown className="hidden sm:block size-4 text-fg-muted group-hover:text-fg-soft transition-transform group-data-[state=open]:rotate-180"/>
@@ -79,10 +85,10 @@ function UserDropdown({user, friendRequests = 0, owner = false}: {user: User; fr
                         </Avatar>
                         <div className="flex flex-col min-w-0">
                             <span className="text-sm font-semibold text-fg truncate font-heading">
-                                {user.name}
+                                {name}
                             </span>
                             <span className="text-xs text-fg-muted truncate font-mono">
-                                {user.email}
+                                {detail}
                             </span>
                         </div>
                     </div>
@@ -120,14 +126,23 @@ function UserDropdown({user, friendRequests = 0, owner = false}: {user: User; fr
 
                 <DropdownMenuSeparator className="bg-surface-2" style={{ margin: '8px 0' }}/>
 
+                {visitor && (
+                    <>
+                        <DropdownMenuItem asChild className={ITEM}><Link href="/sign-up"><UserPlus className="size-4 text-fg-soft"/>{LOOK_COPY.signUp}</Link></DropdownMenuItem>
+                        <DropdownMenuItem asChild className={ITEM}><Link href="/sign-in"><LogIn className="size-4 text-fg-soft"/>{LOOK_COPY.signIn}</Link></DropdownMenuItem>
+                        {/* A plain link: the route ends the visit, so it is never prefetched. */}
+                        <DropdownMenuItem asChild className={ITEM}><a href="/look/leave"><LogOut className="size-4 text-fg-soft"/>{LOOK_COPY.leave}</a></DropdownMenuItem>
+                    </>
+                )}
+
                 {/* Logout — destructive intent */}
-                <DropdownMenuItem
+                {!visitor && <DropdownMenuItem
                     onClick={handleSignOut}
                     className="group cursor-pointer rounded-md px-3 py-2 text-sm font-medium text-fg focus:!bg-negative/10 focus:!text-negative transition-colors"
                 >
                     <LogOut className="size-4 text-fg-soft group-focus:text-negative transition-colors"/>
                     Log out
-                </DropdownMenuItem>
+                </DropdownMenuItem>}
 
             </DropdownMenuContent>
         </DropdownMenu>

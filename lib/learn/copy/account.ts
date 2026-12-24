@@ -2,6 +2,7 @@
 // (components/settings/AccountSection.tsx, lib/actions/account.actions.ts). Pure; held to the
 // 'copy' tier by account-copy.test.ts.
 
+import {SIGN_IN_NEEDED} from "@/lib/learn/copy/look";
 import {MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH} from "@/lib/auth/validation";
 import {SITE_NAME} from "@/lib/site";
 
@@ -36,5 +37,5 @@ export const ACCOUNT_COPY = {
         limited: 'That is more attempts than the limit allows. It can be tried again in an hour.',
         failed: 'The account could not be deleted. Nothing was removed that cannot be removed again: it can be tried once more.',
     },
-    notAuthenticated: 'Not authenticated',
+    notAuthenticated: SIGN_IN_NEEDED,
 } as const;

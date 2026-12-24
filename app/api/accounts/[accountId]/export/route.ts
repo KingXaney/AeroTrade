@@ -1,5 +1,5 @@
 import {NextResponse} from "next/server";
-import {getSessionUser} from "@/lib/auth/session";
+import {getReader} from "@/lib/auth/session";
 import {getAccountExport} from "@/lib/trading/ledger";
 import {csvDownloadHeaders, tradesCsv, tradesCsvFilename} from "@/lib/trading/csv";
 
@@ -7,7 +7,7 @@ import {csvDownloadHeaders, tradesCsv, tradesCsvFilename} from "@/lib/trading/cs
 // getAccountExport (the whole epoch, not the trade log's page). The rows are written by
 // tradesCsv, which the quant strategies' export (/api/strategies/[slug]/export) shares.
 export async function GET(request: Request, {params}: {params: Promise<{accountId: string}>}) {
-    const userId = (await getSessionUser())?.id;
+    const userId = (await getReader())?.id;
     if (!userId) {
         return NextResponse.json({error: 'Not authenticated'}, {status: 401});
     }

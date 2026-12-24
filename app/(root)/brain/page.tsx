@@ -21,6 +21,8 @@ import {getNavigatorSignalCheck} from "@/lib/navigator/signal-store";
 import SystemStatus from "@/components/jobs/SystemStatus";
 import LimitsPanel from "@/components/limits/LimitsPanel";
 import {getLimitsView} from "@/lib/limits/store";
+import {isVisitor} from "@/lib/visitor/visitor";
+import {viewsFor} from "@/lib/visitor/redact";
 import Panel from "@/components/primitives/Panel";
 import PageTitle from "@/components/primitives/PageTitle";
 import SectionHeading from "@/components/primitives/SectionHeading";
@@ -46,7 +48,7 @@ const VIEW_IDS = ['narratives', 'navigator', 'system'] as const;
 type ViewId = (typeof VIEW_IDS)[number];
 const isView = (value: unknown): value is ViewId => typeof value === 'string' && (VIEW_IDS as readonly string[]).includes(value);
 
-const TABS = VIEW_IDS.map((id) => ({id, label: BRAIN_COPY.views[id], href: id === 'narratives' ? '/brain' : `/brain?view=${id}`}));
+const tabsOf = (views: readonly ViewId[]) => views.map((id) => ({id, label: BRAIN_COPY.views[id], href: id === 'narratives' ? '/brain' : `/brain?view=${id}`}));
 
 type BrainPageProps = {
     searchParams: Promise<{entity?: string; view?: string}>;
@@ -127,8 +129,9 @@ const NavigatorView = async ({userId}: {userId: string}) => {
                 </Panel>
             </div>
 
-            {/* Claude's critique of the brain's current picture */}
-            <SecondOpinionCard configured={isSecondOpinionConfigured()} opinion={secondOpinion} />
+            {/* Claude's critique of the brain's current picture. Each reader's own, asked for with their
+                own press, so a visitor (lib/visitor/visitor.ts) has none to read and nothing to ask. */}
+            {!isVisitor(userId) && <SecondOpinionCard configured={isSecondOpinionConfigured()} opinion={secondOpinion} />}
 
             {/* Each term against what followed (research log R1) */}
             <NavigatorSignalCheck view={signalCheck} />
@@ -149,12 +152,14 @@ const SystemView = async () => {
 };
 
 const BrainPage = async ({searchParams}: BrainPageProps) => {
-    // The owner's alone (lib/lab/owner.ts): anyone else is sent Home.
+    // The owner's, and a visitor's to look at (lib/lab/owner.ts): any other account is sent Home.
     const {id: userId} = await requireOwner();
 
     const {entity, view: viewParam} = await searchParams;
     // An evidence link (?entity=) always means the narratives view, whatever else the URL says.
-    const view: ViewId = !entity && isView(viewParam) ? viewParam : 'narratives';
+    // Whether the jobs ran is the owner's to see, with the jobs' own words (lib/visitor/redact.ts).
+    const views = viewsFor(VIEW_IDS, userId);
+    const view: ViewId = !entity && isView(viewParam) && views.includes(viewParam) ? viewParam : 'narratives';
 
     return (
         <div className="space-y-4">
@@ -162,7 +167,7 @@ const BrainPage = async ({searchParams}: BrainPageProps) => {
                 title="News Brain"
                 subtitle={BRAIN_COPY.pageSubtitle}
             />
-            <Tabs tabs={TABS} active={view} label="News Brain views"/>
+            <Tabs tabs={tabsOf(views)} active={view} label="News Brain views"/>
 
             {view === 'narratives' && <NarrativesView userId={userId} entity={entity}/>}
             {view === 'navigator' && <NavigatorView userId={userId}/>}

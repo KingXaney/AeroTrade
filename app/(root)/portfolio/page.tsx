@@ -2,7 +2,7 @@ import type {Metadata} from "next";
 import {cookies} from "next/headers";
 import Link from "next/link";
 import {requireUser} from "@/lib/auth/session";
-import {isLabOwner} from "@/lib/lab/owner";
+import {seesOwnerParts} from "@/lib/lab/owner";
 import {preferredAccountId} from "@/lib/trading/active-account";
 import {getPortfolioPageView} from "@/lib/trading/portfolio-page-store";
 import AccountSummary from "@/components/trading/portfolio/AccountSummary";
@@ -44,7 +44,7 @@ const PortfolioPage = async ({searchParams}: PortfolioPageProps) => {
     const userId = user.id;
 
     const {account: accountParam} = await searchParams;
-    const view = await getPortfolioPageView(userId, preferredAccountId(accountParam, await cookies()), {owner: isLabOwner(user.email)});
+    const view = await getPortfolioPageView(userId, preferredAccountId(accountParam, await cookies()), {owner: seesOwnerParts(user)});
     const {account, portfolio, analytics, bridge, habits, luck, income, tradeLog} = view;
 
     return (

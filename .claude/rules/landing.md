@@ -7,9 +7,14 @@ paths:
   - "lib/prices/tiingo.ts"
   - "lib/learn/copy/landing.ts"
   - "lib/learn/copy/terrain.ts"
+  - "lib/learn/copy/look.ts"
+  - "lib/visitor/**"
+  - "components/visitor/**"
+  - "app/look/**"
   - "components/auth/AuthShell.tsx"
   - "proxy.ts"
   - "scripts/qa/qa-landing.mjs"
+  - "scripts/qa/qa-look.mjs"
 ---
 
 # landing
@@ -24,8 +29,10 @@ the map is `docs/MAP.md`.
   /sign-in; with a cookie it is Home. The landing page reads nothing — no session, no database.
 - Its sentences, and the auth pages' right column (`components/auth/AuthShell`), are
   `lib/learn/copy/landing`: numbers only from the app's own constants, no return figure, user
-  count or testimonial, and the no-advice list applies as everywhere. The example screen is
-  the app's own primitives, labelled as an example. `components/landing/ThemeDemo` previews a
+  count or testimonial, and the no-advice list applies as everywhere. `LANDING_INSIDE` is the
+  screens: pictures of the real app on the sample account (`public/assets/landing`, taken by
+  `scripts/qa/look-shots.mjs`, never drawn), each a link to that page through `/look?to=`, with one
+  line under them saying which parts a free account does not have. `components/landing/ThemeDemo` previews a
   palette — six of them in even rows, `data-theme-demo` carrying the palette's id — and saves
   nothing. The page's content starts at `--content-pt`, where the app's does
   (`app/(marketing)/welcome`, held by `lib/theme/__tests__/density.test.ts`), and its header's row
@@ -53,8 +60,29 @@ the map is `docs/MAP.md`.
   hero is on screen and something moves. Its sentences are `lib/learn/copy/terrain`; its terms
   (`normalized-momentum`, `lookback`, `volatility`, homed on the front door in `lib/learn/where`)
   are the panel's one `WhatTheseMean`, passed in by the page with `ask={false}`, since the chat
-  widget is not mounted there. The hero keeps its own size; Home draws the same component as a
+  widget is not mounted there. The hero keeps its own size, and
+  folds the legend, the slice and the definitions under "How to read this" (`[data-terrain-how]`),
+  the source line and Tiingo's credit staying in sight; Home draws the same component as a
   strip that expands in place, from a server read (see home).
-- No line of `lib/learn/copy/landing` names a page that is the owner's alone (### owner in
+- "Take a look" (the owner's wording: no reader-facing line says "demo") opens the whole app with no
+  account. `app/look` writes the sample account once (`lib/visitor/sample-store` over the pure
+  `lib/visitor/sample`, from stored closes), sets the visitor's cookie and redirects to `?to=`, held
+  to the registry's pages by `lib/visitor/door`; `app/look/leave` clears it, as signing in, up or out
+  does. Both are plain `<a>` links, never `next/link`: a prefetch would start or end the visit.
+- A visitor (`lib/visitor/visitor`, the id `system:visitor`) can write nothing, by construction:
+  `lib/auth/session.getReader` and the `require*` functions hand it to pages and layouts and to the
+  four read-only routes `lib/visitor/__tests__/reader-guard.test.ts` lists, and every action asks
+  `getCurrentUserId`/`getCurrentUser`/`getOwnerUserId`, to which a visitor is signed out. Never call
+  a reader from an action. What an action refuses says `SIGN_IN_NEEDED` or, for the owner's own,
+  `OWNER_ONLY` (`lib/learn/copy/look`). Their palette is a cookie (`setAppearance`).
+- What a visitor must not be SENT is `lib/visitor/redact` (pure), applied on the server: the operator
+  views (System, Company, Data: `viewsFor`), a desk session's private words (`visitorLive`), the
+  strategies job's stamp, and any stock the app does not follow (`visitorMayOpenStock`, before a
+  provider is asked). A new owner page that prints a job's message, a provider's error or an address
+  goes through it; a component that hides a thing has still sent it.
+- Every page a visitor opens carries `components/visitor/VisitorBar`, but for the office, which has
+  its own frame. Home gives them `components/visitor/VisitorTour` where an account has its next step;
+  Settings drops Notifications and Account; the Navigator page drops the Second Opinion.
+- No line of `LANDING_COPY` (`lib/learn/copy/landing`) names a page that is the owner's alone (### owner in
   `AGENTS.md`), and its glossary count is `lib/learn/where.glossaryKeysFor` for an account that
   is not the owner's — the glossary such an account sees; its test holds both.
