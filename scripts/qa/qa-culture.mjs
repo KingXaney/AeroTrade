@@ -375,6 +375,13 @@ try {
     });
 
     const page = await browser.newPage({viewport: {width: 1440, height: 900}});
+    // A page whose server HTML React throws away draws itself again after loading, undoing whatever
+    // was opened or typed meanwhile (a <details> set open, a click on a node about to be replaced):
+    // none may happen on any page this suite opens.
+    const hydrationErrors = [];
+    const noteHydration = (text) => { if (/hydrat/i.test(text)) hydrationErrors.push(text.split('\n')[0].slice(0, 160)); };
+    page.on('console', (msg) => { if (msg.type() === 'error') noteHydration(msg.text()); });
+    page.on('pageerror', (err) => noteHydration(err.message));
     const shot = (n) => page.screenshot({path: `${OUT}${n}.png`, fullPage: true});
     // The culture brain is the owner's alone (lib/lab/owner.ts).
     const email = await signUp(page, 'culture', {email: ownerEmail('culture')});
@@ -461,7 +468,7 @@ try {
     check('…and one "What these labels mean", listing only that label', await labels.count() === 1 && (await labels.locator('summary').innerText()).includes('What these labels mean'));
     await labels.evaluate((d) => { d.open = true; });
     const labelText = await labels.innerText();
-    check('…which defines substitution and nothing else', /Substitution/.test(labelText) && !/Backlash/.test(labelText) && !/Hype/.test(labelText));
+    check('…which defines substitution and nothing else', /Substitution/.test(labelText) && !/Backlash/.test(labelText) && !/Hype/.test(labelText), labelText.replace(/\s+/g, ' ').slice(0, 200));
     await shot('02-evidence');
 
     // --- the pickers view: two columns in profile order, a strip that colours nothing ---
@@ -702,6 +709,7 @@ try {
         const text = await page.locator('main').innerText().catch(() => page.locator('body').innerText());
         check(`${path} keeps to the descriptive voice`, !/\b(should|recommend|best|optimal)\b/i.test(text), text.match(/.{0,40}\b(should|recommend|best|optimal)\b.{0,40}/i)?.[0] ?? '');
     }
+    check('no page of the suite failed to hydrate', hydrationErrors.length === 0, [...new Set(hydrationErrors)].join(' | '));
     await page.close();
 } catch (err) {
     check(`threw: ${err.message}`, false, err.stack);

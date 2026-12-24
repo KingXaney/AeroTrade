@@ -26,7 +26,9 @@ const BrandLinks = ({graph}: {graph: CultureGraph}) => {
                     const labelX = node.x + (right ? 1 : -1) * (node.r + LABEL_GAP);
                     return (
                         <Link key={node.key} href={brandEvidenceHref(node.key)} className="group/node outline-none" data-brand={node.key}>
-                            <title>{node.displayName}{node.ticker ? ` · ${node.ticker}` : ''}</title>
+                            {/* One string: the server renders a title with several children empty, and the
+                                page then draws itself again after loading (a hydration mismatch). */}
+                            <title>{node.ticker ? `${node.displayName} · ${node.ticker}` : node.displayName}</title>
                             {node.thesis && <circle cx={node.x} cy={node.y} r={node.r + 3} className="fill-none stroke-brand" strokeWidth="1.5" />}
                             <circle cx={node.x} cy={node.y} r={node.r} className="fill-brand/70 group-hover/node:fill-brand group-focus-visible/node:fill-brand transition-colors" />
                             <text x={labelX} y={node.y} dominantBaseline="middle" textAnchor={right ? 'start' : 'end'}
