@@ -30,6 +30,7 @@ import {actBy, cards, checkInvariants, deal, deepFreeze, moves, nowOf, ok, T0, t
 import stored from './fixtures/state-v1.json';
 import storedShowdown from './fixtures/state-v1-showdown.json';
 import storedSummary from './fixtures/summary-v1.json';
+import {FOLDED_ON_RIVER, lastMove, played, SIDE_POT_APART, THIRD_BOARD_WINS, type ChickenScript} from './chicken-hands';
 
 const fixture = (): Record<string, unknown> => structuredClone(stored) as Record<string, unknown>;
 
@@ -630,5 +631,63 @@ describe('migrateSummary', () => {
         const chicken = {...summary!, variant: 'chicken'};
         expect(migrateSummary(chicken)).toBe(chicken);
         expect(migrateSummary({...summary!, variant: 'stud'})).toBeNull();
+    });
+});
+
+// A chicken hand as a table holds one after a rollback from the build that deals it
+// (./chicken-hands): the state is version 3's, so it reads as it is — mid-play, and complete with
+// each pot paid in its one part — and so does the history row the hand leaves.
+describe('a stored chicken hand', () => {
+    const round = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
+
+    it('reads mid-play as it is, from the stored JSON too, and plays on to the same end', () => {
+        const mid = moves(THIRD_BOARD_WINS.start(), ...THIRD_BOARD_WINS.script.slice(0, 6));
+        expect(mid.hand).toMatchObject({variant: 'chicken', phase: 'betting', street: 'turn'});
+        expect(read(mid)).toBe(mid);
+        const back = read(round(mid))!;
+        expect(back).toEqual(mid);
+        checkInvariants(back);
+        expect(moves(back, ...THIRD_BOARD_WINS.script.slice(6))).toEqual(played(THIRD_BOARD_WINS));
+    });
+
+    it('reads complete as it is, each pot one part: at a showdown, with a side pot, and won by a fold', () => {
+        const parts = (s: TableState) => s.hand!.result!.pots.map((p) => [p.winners, p.shares]);
+        for (const [script, pots] of [
+            [THIRD_BOARD_WINS, [[[[0]], [[60]]]]],
+            [SIDE_POT_APART, [[[[0]], [[300]]], [[[1]], [[400]]]]],
+            [FOLDED_ON_RIVER, [[[[0]], [[60]]]]],
+        ] as const) {
+            const done = played(script);
+            expect(done.hand).toMatchObject({variant: 'chicken', phase: 'complete'});
+            expect(done.config).toMatchObject({variant: 'chicken', boards: 3});
+            expect(parts(done)).toEqual(pots);
+            expect(read(done)).toBe(done);
+            expect(read(round(done))).toEqual(done);
+            expect(conservation(read(round(done))!).ok).toBe(true);
+            // Version 2 never held the game: the same state under its label is no version 2 state.
+            expect(read(labelled(done, 2))).toBeNull();
+        }
+    });
+
+    it('reads the history row of a completed chicken hand as it is, its pot in one part', () => {
+        // The row the engine writes as the hand completes.
+        const rowOf = (script: ChickenScript): HandSummary => {
+            const {before, move} = lastMove(script);
+            const r = reduce(before, actBy(before, before.seats[before.hand!.actor!]!.pid, move, nowOf(before)));
+            if (!r.ok || r.hands.length !== 1) throw new Error('the last move did not complete the hand');
+            return r.hands[0];
+        };
+        const shown = rowOf(THIRD_BOARD_WINS);
+        expect(shown).toMatchObject({variant: 'chicken', pots: [{amount: 60, eligible: [0, 1, 2], winners: [[0]], shares: [[60]]}]});
+        expect(shown.boards).toHaveLength(3);
+        expect(migrateSummary(shown)).toBe(shown);
+        expect(migrateSummary(round(shown))).toEqual(shown);
+        // History reads it like any other row: every shown hand, the pot as stored.
+        const history = historyView(shown, null);
+        expect(history.players.filter((p) => p.hole !== null)).toHaveLength(3);
+        expect(history.pots).toEqual([{amount: 60, eligible: [0, 1, 2], winners: [[0]], shares: [[60]]}]);
+        const folded = rowOf(FOLDED_ON_RIVER);
+        expect(folded.pots).toEqual([{amount: 60, eligible: [0], winners: [[0]], shares: [[60]]}]);
+        expect(migrateSummary(round(folded))).toEqual(folded);
     });
 });

@@ -161,3 +161,23 @@ describe('the clocks', () => {
         expect(revealMs({showdown: true, pots: [1, 2], boards: 3})).toBe(3000 + 1200 + 2000);
     });
 });
+
+// A result shows a second longer for each board past the first — the boards light in turn — or for
+// each part of the pot past the first, whichever is more. In every game dealt so far the parts are
+// the boards, so none of those figures move.
+describe("a result's showing, by its boards and its pot's parts", () => {
+    it('adds a second for each board or part past the first, whichever is more', () => {
+        // Three boards paid as one part (the best of any board): the three boards still light in turn.
+        expect(revealMs({showdown: true, pots: [1], boards: 3, parts: 1})).toBe(5000);
+        expect(revealMs({showdown: true, pots: [1, 2], boards: 3, parts: 1})).toBe(3000 + 1200 + 2000);
+        // More parts than boards: a second a part past the first.
+        expect(revealMs({showdown: true, pots: [1], boards: 1, parts: 2})).toBe(4000);
+        expect(revealMs({showdown: true, pots: [1], parts: 3})).toBe(5000);
+        // As many parts as boards: the figure it always was.
+        expect(revealMs({showdown: true, pots: [1], boards: 1, parts: 1})).toBe(revealMs({showdown: true, pots: [1]}));
+        expect(revealMs({showdown: true, pots: [1, 2, 3], boards: 1, parts: 1})).toBe(revealMs({showdown: true, pots: [1, 2, 3], boards: 1}));
+        expect(revealMs({showdown: true, pots: [1, 2], boards: 3, parts: 3})).toBe(revealMs({showdown: true, pots: [1, 2], boards: 3}));
+        // A pot nobody contested shows as briefly as ever.
+        expect(revealMs({showdown: false, pots: [1], boards: 3, parts: 1})).toBe(1500);
+    });
+});

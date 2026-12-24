@@ -3,12 +3,14 @@
 // chips go out one player after another, the street's bets sweep into the pot once they have
 // landed, the next cards turn, the showdown's hands flip before the five cards that play lift, and
 // the pots pay out one after another, side pots first and the main pot last, each its own stream of
-// chips to its winners, split by their shares. With two or three boards (PLO) each street's cards turn
-// board after board, the cards that play lift board after board, and each pot's chips split first —
-// a stack flying from its pill to each board's numeral — then stream from each board to the winners
-// of its share. A showdown's pay-out keeps within the result's revealMs (the next deal may come
-// then): a batch that would run past it plays faster, every time in proportion. Pure and
-// client-safe.
+// chips to its winners, split by their shares. With two or three boards each street's cards turn
+// board after board and the cards that play lift board after board; and where a pot is paid board by
+// board (PLO) its chips split first — a stack flying from its pill to each board's numeral — then
+// stream from each board to the winners of its share. A split is a flight to a BOARD, so only a part
+// a board tells has one (PotPayout.onBoard): a pot paid whole to the best of any board streams
+// straight from its pill, as a one-board game's does, whatever boards are on the felt. A showdown's
+// pay-out keeps within the result's revealMs (the next deal may come then): a batch that would run
+// past it plays faster, every time in proportion. Pure and client-safe.
 //
 // Times are in units of the motion token (--motion-base, UNIT_MS at its default): a component
 // sets an element's animation-delay to calc(var(--motion-base) * at) and its duration the same
@@ -56,9 +58,11 @@ export const BEAT = {
 // A card's own moment: a dealt card (the seat, its index in the hand: 0 to 3), a board card (seat
 // −1, its index on the board, and which board), a shown hand's card.
 export type CardTiming = {seat: number; index: number; at: number; board?: number};
-// One chip of a pot's stream to one of its winners (pot 0 is the main pot): from the pot's pill, or
-// with two or three boards from the numeral of the board whose share it is.
-export type StreamChip = {key: string; pot: number; board: number; seat: number; at: number; from: 'pot' | 'board'};
+// One chip of a pot's stream to one of its winners (pot 0 is the main pot): of which part of the pot
+// (`part`, its place in the pot: PotPayout.board), and from where — the pot's pill, or for a board's
+// share of a pot paid on two or three boards the numeral of that board (`board`, which is 0 and says
+// nothing for a chip from the pot).
+export type StreamChip = {key: string; pot: number; part: number; board: number; seat: number; at: number; from: 'pot' | 'board'};
 // A pot's share flying from its pill to a board's numeral, before that board's stream.
 export type SplitFlight = {key: string; pot: number; board: number; amount: number; at: number};
 
@@ -74,7 +78,7 @@ export type Scheduled = {
     lifts?: number[]; // reveal: each board's cards that play lifting, board by board
     bannerAt?: number; // win
     potsOut?: {pot: number; at: number}[]; // win: each pot's pill empties as its stream leaves
-    splits?: SplitFlight[]; // win, two or three boards: each pot's shares to the boards
+    splits?: SplitFlight[]; // win, pots paid on two or three boards: each pot's shares to the boards
     streams?: StreamChip[]; // win
     counts?: {seat: number; amount: number; at: number; dur: number}[]; // win: each winner's stack counting up
     confettiAt?: number | null; // win: a big win
@@ -186,8 +190,8 @@ export const scheduleBatch = (events: readonly TableEvent[]): Batch => {
                 const splits: SplitFlight[] = [];
                 const streams: StreamChip[] = [];
                 const arrivals = new Map<number, {first: number; last: number}>();
-                // With two or three boards at a showdown, each pot's shares fly to the boards first.
-                const onBoards = event.boards > 1 && !event.uncontested;
+                // A part a board tells flies to that board's numeral first, and streams from there.
+                const onBoards = event.pots.some((part) => part.onBoard !== null);
                 const pots = [...new Set(event.pots.map((part) => part.pot))];
                 pots.forEach((pot, p) => {
                     const leave = bannerAt + 1 + p * BEAT.POT_GAP;
@@ -197,8 +201,9 @@ export const scheduleBatch = (events: readonly TableEvent[]): Batch => {
                     for (const part of parts) {
                         // A share of no chips (a pot of fewer chips than boards) sends nothing.
                         if (part.amount === 0) continue;
-                        const start = onBoards ? leave + BEAT.SPLIT_LEAD + part.board * BEAT.BOARD_STREAM_GAP : leave;
-                        if (onBoards) splits.push({key: `${pot}:${part.board}`, pot, board: part.board, amount: part.amount, at: leave});
+                        const board = part.onBoard;
+                        const start = board === null ? leave : leave + BEAT.SPLIT_LEAD + board * BEAT.BOARD_STREAM_GAP;
+                        if (board !== null) splits.push({key: `${pot}:${part.board}`, pot, board, amount: part.amount, at: leave});
                         const paid = part.winners.filter((w) => w.share > 0);
                         // Each winner's part of the stream, by share of the pot; every winner at least one chip.
                         const counts = paid.map((w) => Math.max(1, Math.round((BEAT.STREAM_CHIPS * w.share) / Math.max(1, potAmount))));
@@ -207,7 +212,10 @@ export const scheduleBatch = (events: readonly TableEvent[]): Batch => {
                             paid.forEach((w, i) => {
                                 if (round >= counts[i]) return;
                                 const at = start + k++ * BEAT.STREAM_STAGGER;
-                                streams.push({key: `${pot}:${part.board}:${w.seat}:${round}`, pot, board: part.board, seat: w.seat, at, from: onBoards ? 'board' : 'pot'});
+                                streams.push({
+                                    key: `${pot}:${part.board}:${w.seat}:${round}`, pot, part: part.board, board: board ?? 0, seat: w.seat, at,
+                                    from: board === null ? 'pot' : 'board',
+                                });
                                 const land = at + BEAT.STREAM * 0.85;
                                 const seen = arrivals.get(w.seat);
                                 arrivals.set(w.seat, {first: Math.min(seen?.first ?? land, land), last: Math.max(seen?.last ?? land, land)});

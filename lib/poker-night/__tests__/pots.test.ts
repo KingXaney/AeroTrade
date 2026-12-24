@@ -237,3 +237,25 @@ describe('a pot over the boards', () => {
         }
     });
 });
+
+// A pot of one part — the whole pot to the strongest hand on any board, or a pot nobody contested —
+// is paid as it stands, whatever boards the hand ran: nothing is split between boards first.
+describe('a pot of one part', () => {
+    it('pays its winners the whole pot, an odd chip to the first of them', () => {
+        expect(paidParts({amount: 60, winners: [[0]]})).toEqual([{board: 0, amount: 60, winners: [0], shares: [60]}]);
+        expect(paidParts({amount: 7, winners: [[0, 1]]})).toEqual([{board: 0, amount: 7, winners: [0, 1], shares: [4, 3]}]);
+        expect(seatShares({amount: 7, winners: [[0, 1]]})).toEqual([{seat: 0, share: 4}, {seat: 1, share: 3}]);
+        // Three winners, in hand order: the two odd chips to the first two.
+        expect(paidParts({amount: 101, winners: [[4, 0, 2]]})).toEqual([{board: 0, amount: 101, winners: [4, 0, 2], shares: [34, 34, 33]}]);
+        expect(seatShares({amount: 101, winners: [[4, 0, 2]]})).toEqual([{seat: 4, share: 34}, {seat: 0, share: 34}, {seat: 2, share: 33}]);
+        // One chip between two: the first winner's.
+        expect(paidParts({amount: 1, winners: [[3, 5]]})[0].shares).toEqual([1, 0]);
+        const random = mulberry32(29);
+        for (let t = 0; t < 2000; t++) {
+            const amount = Math.floor(random() * 1_000_000);
+            const winners = Array.from({length: 1 + Math.floor(random() * 4)}, (_, i) => i * 2);
+            expect(paidParts({amount, winners: [winners]})).toEqual([{board: 0, amount, winners, shares: splitPot(amount, winners)}]);
+            expect(seatShares({amount, winners: [winners]}).reduce((sum, s) => sum + s.share, 0)).toBe(amount);
+        }
+    });
+});

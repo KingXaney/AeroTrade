@@ -32,7 +32,8 @@ Part 4 of 4: the rest is `.claude/rules/poker-night.md`, `.claude/rules/poker-ni
 - The table is the one place a game's id is tested, and it does that by its keys alone. Everything
   else asks for the property it depends on, never the name: `variants.limitOf` the row's limit;
   `handValue`, `bestHand` and `playsBoardFor` its hand rule (`VALUE_BY` and `BEST_BY` are keyed by
-  `HandRule`, so a rule the table gains does not compile until it is valued); `readShown` and
+  `HandRule`, so a rule the table gains does not compile until it is valued); `partsOf` its parts;
+  `readShown` and
   `dock.handStrength` the cards held; the engine's deal the cards dealt, the boards and the step;
   `holdsExtra` a hand still to lose a card to the step (the engine, `views`, `dock`, `announce`);
   `offersBoards` a board count worth saying (`MODE_COPY.label`: a game that always runs the same
@@ -67,6 +68,40 @@ Part 4 of 4: the rest is `.claude/rules/poker-night.md`, `.claude/rules/poker-ni
   `BoardsChoice` under every game, and it draws nothing where there is no choice. A version below
   the live one keeps a literal rule of its own (`MOST_BOARDS_V2` in `lib/poker-night/migrate`): a
   frozen shape reads none of the live tables.
+- A pot is paid in parts, and a part is read by its kind, never by its place in the pot as a board.
+  `variants.partsOf(variant, boards)` expands the row's `parts` (`PARTS_BY`, keyed by `PartRule`, so
+  a rule the table gains does not compile until it has parts): 'each-board' is `{kind: 'board',
+  board}` a board, 'any-board' one `{kind: 'any-board'}`. `partValue` is a hand's value for a part —
+  on its own board, or the highest it makes on any one — and `showdown.showdown` builds one map of
+  values a part. The pay-out asks nothing of a part (`pots.paidParts`, `splitPot`, `splitBoards` and
+  `seatShares` split a pot between as many parts as it has lists of winners), and `config.revealMs`
+  adds a second for each board or part past the first, whichever is more. For Texas hold'em, PLO and
+  Triple T the parts are the boards, so nothing they store or show moved; a `chicken` pot is one
+  part, whole to the best hand of any board. `PotPart` is a union: a kind no board makes joins it
+  with its game, and every reader that switches on the kind stops compiling until it answers.
+- A pot won without a showdown is one part in every game (`showdown.closeBetting`), so a stored
+  pot's parts are read by kind only when it holds as many as its game pays:
+  `variants.paidAs(variant, boards, stored)` hands back the game's parts then, and otherwise each
+  stored part as `{kind: 'whole'}` — the pot itself, no board's. It is decided there and nowhere
+  else, and `variants.namedBoard` alone gives a part a board's name (a board's part of a pot paid on
+  more than one board; none for a hand's only board, the whole pot or the best of any board). Every
+  reader of a result asks those two and compares no counts: `reveal.resultLook`
+  (`ResultLook.byBoard`; each winner listed under the board its part belongs to), `hand-log`, and
+  `events.diffViews`, which writes each part's `PotPayout.onBoard` for `announce` and `choreography`
+  to read as it stands — a split flies only to a board a part is told by. None of what an event or
+  a look carries for this is optional: `PotPayout.onBoard`, `RevealedHand.parts` and
+  `ResultLook.byBoard` are required (`events.test` and `reveal.test` hold their types), so a win, a
+  reveal or a look that left one out does not compile, and no reader keeps a rule of its own for
+  one that did. Nothing is read off the win event's own count (`boards`, the parts a pot has).
+- `variants.readShown` reads a shown hand twice: `reads`, board by board — what the dock, the
+  boards sheet and the log say of each board — and `parts`, one read a part of its game's pot: its
+  value, the five cards that play and the board that made them (a board part's own; an any-board
+  part's the board where the hand is strongest, the first on a tie). A result names a winner's hand
+  from the part read. So far an any-board pot is told plainly, in a one-board game's words: a line a
+  winner with the hand that won, its five lit on the board that made them and nowhere else, the
+  boards sheet listing the winner under that board, the pot streaming straight from its pill.
+  `lib/poker-night/__tests__/chicken-hands` holds the engine and every reader to it on hands a
+  rollback would leave: PLO dealt by the engine and relabelled as stored, since nothing deals the game.
 - The tests keep a table of their own, `lib/poker-night/__tests__/own-games` (`OWN_GAMES`, each
   game's row typed out by hand from the design; `OWN_BOARDS`, the count each runs when asked for
   one, two and three). `games.test` holds `GAMES` equal to it row for row, and a test that needs a

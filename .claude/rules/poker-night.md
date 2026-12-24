@@ -36,12 +36,15 @@ Part 1 of 4: the rest is `.claude/rules/poker-night-table.md`, `.claude/rules/po
   the input paths (`checkConfig`: 'not-open') and the deal (`dealable`: a table set to a game this
   deploy does not deal waits between hands, its config intact), never the stored shape;
   `lib/poker-night/variants` (pure) is each game's evaluation (`handValue`, `bestHand`, Omaha's
-  `hand-name.bestOmaha`), `readShown` (a shown hand read on every board, client and server alike),
+  `hand-name.bestOmaha`), `readShown` (a shown hand read on every board and for each part of the
+  pot, client and server alike),
   `limitOf`, `autoDiscard` — what a game is (its cards, hand rule, limit, boards, step) is its row
   of the rules table, `lib/poker-night/games.GAMES`, the one place a game's id is tested (part 4,
   `.claude/rules/poker-night-games.md`); a hand keeps its own `variant`, one five-card run per board in `deck`
-  and what is out of each in `boards`, and a pot pays board by board (`winners`/`shares` are
-  `number[][]`, split by `pots.splitBoards`, the odd chips to the first boards).
+  and what is out of each in `boards`, and a pot pays part by part (`winners`/`shares` are
+  `number[][]`, a list a part, split by `pots.splitBoards`, the odd chips to the first parts): for
+  today's games a part is a board, and a part is read by its kind, never its place in the pot
+  (`variants.partsOf`, `paidAs`; part 4).
 - PLO (P5, one board): four cards each (`config.HOLE_CARDS`), a hand exactly two of them with exactly
   three from the board (`variants.handValue`/`bestHand` over `hand-name.bestOmaha`; never "plays the
   board", `playsBoardFor`), high only. Pot limit is `betting.legalFor`'s, on `BettingSnapshot.limit`

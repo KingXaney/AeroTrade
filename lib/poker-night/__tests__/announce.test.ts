@@ -13,6 +13,9 @@ import {diffViews, type DiffableView} from '@/lib/poker-night/events';
 import type {TableState} from '@/lib/poker-night/types';
 import {clockLeaderOf, wireView} from '@/lib/poker-night/views';
 import {C, F, R, X, cards, deal, moves, nowOf, ok, pidOf, table} from './fixtures';
+import {runOut} from './fixtures';
+import {FOLDED_BEFORE_FLOP, lastMove, SIDE_POT_APART, THIRD_BOARD, THIRD_BOARD_WINS, TIED_ODD_CHIP} from './chicken-hands';
+import type {TableEvent} from '@/lib/poker-night/events';
 
 let seq = 0;
 const view = (s: TableState, serverNow = nowOf(s)): DiffableView => wireView(s, {
@@ -158,5 +161,90 @@ describe('Triple T\'s throw-away', () => {
         clean([...dealt.assertive, ...lines]);
         // Nobody else's card is ever said.
         expect(lines.join(' ')).not.toMatch(/two of hearts|three of spades/);
+    });
+});
+
+// A chicken hand as a rollback leaves it (chicken-hands): each board's cards are said board by board,
+// as on any three boards, and each winner once — what they took, with the hand that won it — in the
+// words a one-board game uses, no board named.
+describe('a pot paid whole to the best of any board', () => {
+    // The views either side of the move that ends the hand.
+    const ending = (hand: Parameters<typeof lastMove>[0]) => {
+        const {before, move} = lastMove(hand);
+        const prev = view(before);
+        const s = moves(before, move);
+        return {prev, s, v: view(s, s.hand!.result!.completedAt)};
+    };
+
+    it("says each board's cards in turn, then the pot's winner once with the hand that won", () => {
+        let s = moves(THIRD_BOARD_WINS.start(), C, C);
+        const preflop = view(s);
+        s = moves(s, X);
+        const flop = announcementsFor(diffViews(preflop, view(s), {mySeat: 0}), ctx(view(s), 0));
+        expect(flop.polite.slice(-3)).toEqual([
+            'Flop, board 1: nine of hearts, nine of spades and four of clubs.',
+            'Flop, board 2: eight of diamonds, eight of clubs and seven of diamonds.',
+            'Flop, board 3: ace of spades, king of spades and queen of spades.',
+        ]);
+        const {prev, v} = ending(THIRD_BOARD_WINS);
+        const said = announcementsFor(diffViews(prev, v, {mySeat: 1}), ctx(v, 1));
+        clean(said.polite);
+        // Seat 0 lost boards 1 and 2 and takes the pot on board 3: said once, and no board with it.
+        expect(said.polite.filter((line) => / wins? /.test(line))).toEqual(['\u2068Ana\u2069 wins 60 with a royal flush.']);
+        expect(said.polite.at(-1)).toBe('\u2068Ana\u2069 wins 60 with a royal flush.');
+        expect(said.polite.some((line) => /^Board /.test(line))).toBe(false);
+        const mine = announcementsFor(diffViews(prev, v, {mySeat: 0}), ctx(v, 0));
+        expect(mine.polite.at(-1)).toBe('You win 60 with a royal flush.');
+    });
+
+    it('says each winner once, a side pot and the main pot won on different boards', () => {
+        let s = moves(SIDE_POT_APART.start(), ...SIDE_POT_APART.script);
+        while (s.hand!.boards[0].length < 4) s = ok(reduce(s, {type: 'deal-street', at: s.hand!.nextStreetAt!}), 'deal-street');
+        const prev = view(s);
+        s = runOut(s);
+        const v = view(s, s.hand!.result!.completedAt);
+        const said = announcementsFor(diffViews(prev, v, {mySeat: 2}), ctx(v, 2));
+        clean(said.polite);
+        // The river is said board by board; the winners after it carry no board.
+        expect(said.polite.slice(0, 3).every((line) => /^River, board \d: /.test(line))).toBe(true);
+        expect(said.polite.slice(3)).toEqual(['\u2068Ana\u2069 wins 300 with a royal flush.', '\u2068Ben\u2069 wins 400 with four of a kind, nines.']);
+    });
+
+    it('says tied winners each with their share and the hand that tied', () => {
+        const {prev, v} = ending(TIED_ODD_CHIP);
+        const said = announcementsFor(diffViews(prev, v, {mySeat: 1}), ctx(v, 1));
+        expect(said.polite).toEqual(['\u2068Ana\u2069 wins 4 with a straight, ace high.', 'You win 3 with a straight, ace high.']);
+    });
+
+    it('says a pot won by a fold as in every game', () => {
+        const {prev, v} = ending(FOLDED_BEFORE_FLOP);
+        expect(announcementsFor(diffViews(prev, v, {mySeat: 2}), ctx(v, 2)).polite.at(-1)).toBe('Everyone else folded: \u2068Ben\u2069 takes 20.');
+    });
+
+    it('says a part under a board because the part says so, never by how many parts the win counts', () => {
+        // The same cards as PLO, a share a board: each of the pot's three parts says its board.
+        let s = deal(table({0: 1000, 1: 1000, 2: 1000}, {lastBigBlind: 0, config: {variant: 'plo', boards: 3}}), THIRD_BOARD);
+        s = moves(s, C, C, X, X, X, X, X, X, X, X, X);
+        const prev = view(s);
+        s = moves(s, X);
+        const v = view(s, s.hand!.result!.completedAt);
+        const plo = diffViews(prev, v, {mySeat: 2});
+        const said = announcementsFor(plo, ctx(v, 2)).polite;
+        expect(said.slice(-3).map((line) => line.slice(0, 9))).toEqual(['Board 1: ', 'Board 2: ', 'Board 3: ']);
+        // A count that lied moves no line — of that win, or of a chicken pot's one part. The count's
+        // key is named once and held to the win event's own, so a rename cannot leave this lying
+        // about a key nothing carries.
+        const count = 'boards' satisfies keyof Extract<TableEvent, {kind: 'win'}>;
+        const lied = (events: TableEvent[], parts: number): TableEvent[] => events.map((e) => (e.kind === 'win' ? {...e, [count]: parts} : e));
+        const counted = (events: TableEvent[]) => events.flatMap((e) => (e.kind === 'win' ? [e[count]] : []));
+        const {prev: before, v: after} = ending(THIRD_BOARD_WINS);
+        const chicken = diffViews(before, after, {mySeat: 1});
+        const whole = announcementsFor(chicken, ctx(after, 1)).polite;
+        expect([counted(plo), counted(chicken)]).toEqual([[3], [1]]);
+        for (const parts of [1, 3, 9]) {
+            expect(counted(lied(plo, parts))).toEqual([parts]);
+            expect(announcementsFor(lied(plo, parts), ctx(v, 2)).polite).toEqual(said);
+            expect(announcementsFor(lied(chicken, parts), ctx(after, 1)).polite).toEqual(whole);
+        }
     });
 });

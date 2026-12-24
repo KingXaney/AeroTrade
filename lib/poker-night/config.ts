@@ -213,7 +213,9 @@ export const mergeConfig = (config: GameConfig, patch: Partial<GameConfig>): Gam
 };
 
 // How long the table shows a result before the next deal may come: a showdown's reveal takes three
-// seconds, plus 1.2 for each side pot and one for each board past the first; an uncontested pot a
-// second and a half. The client's winner choreography runs on the same figure.
-export const revealMs = (result: {showdown: boolean; pots: readonly unknown[]; boards?: number}): number =>
-    result.showdown ? 3000 + 1200 * Math.max(0, result.pots.length - 1) + 1000 * Math.max(0, (result.boards ?? 1) - 1) : 1500;
+// seconds, plus 1.2 for each side pot and one for each board or each part of the pot past the first,
+// whichever is more (the boards light in turn; where the parts are the boards the two are one
+// count); an uncontested pot a second and a half. The client's winner choreography runs on the same
+// figure.
+export const revealMs = (result: {showdown: boolean; pots: readonly unknown[]; boards?: number; parts?: number}): number =>
+    result.showdown ? 3000 + 1200 * Math.max(0, result.pots.length - 1) + 1000 * Math.max(0, Math.max(result.boards ?? 1, result.parts ?? 1) - 1) : 1500;

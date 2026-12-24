@@ -1,11 +1,14 @@
 // A finished hand as the table shows it until the next deal: who won what (each winner's total over
-// every pot, and with two or three boards, board by board), each shown hand's name on each board, and
-// which cards play — on each board, the five cards that play of the players who won a share of it,
-// lifted and glowing; every other card on the boards and in the shown hands dimmed. Pure and
-// client-safe: read from the view's own result (lib/poker-night/view-types HandResultView) with the
-// server's own functions (variants.readShown, pots.paidParts), so the page shows exactly what the
-// server decided. The animations (lib/poker-night/choreography) only time it. And, while a street is
-// bet, each seat's last move on it (streetTags), which its plate keeps once the tag's pop is over.
+// every pot, and where a pot was paid board by board, on each board), each shown hand's name on each
+// board, and which cards play — on each board, the five cards that play of the players listed under
+// it, lifted and glowing; every other card on the boards and in the shown hands dimmed. A pot's
+// parts are read by their kind (variants.paidAs), never by their place in the pot: a board's part
+// belongs to its board; the best of any board to the board that made its winner's hand; a pot won
+// without a showdown to none. Pure and client-safe: read from the view's own result
+// (lib/poker-night/view-types HandResultView) with the server's own functions (variants.readShown,
+// pots.paidParts), so the page shows exactly what the server decided. The animations
+// (lib/poker-night/choreography) only time it. And, while a street is bet, each seat's last move on
+// it (streetTags), which its plate keeps once the tag's pop is over.
 
 import {ACTION_COPY, HAND_COPY, TABLE_COPY} from '@/lib/learn/copy/poker-night';
 import type {Card} from '@/lib/poker/cards';
@@ -14,7 +17,7 @@ import {describeHand, type HandDescription} from '@/lib/poker-night/hand-name';
 import {paidParts} from '@/lib/poker-night/pots';
 import {BANNER} from '@/lib/poker-night/stage';
 import type {EntryKind} from '@/lib/poker-night/types';
-import {playsBoardFor, readShown} from '@/lib/poker-night/variants';
+import {namedBoard, paidAs, playsBoardFor, readShown, type PaidAs, type PartRead} from '@/lib/poker-night/variants';
 import type {HandView, TableView} from '@/lib/poker-night/view-types';
 
 // A shown hand: its cards; on the first board its five cards that play, its name and whether it plays
@@ -25,69 +28,100 @@ export type ShownLook = {
     reads: {best: Card[]; description: HandDescription}[];
 };
 export type WinnerLook = {seat: number; amount: number; description: HandDescription | null; playsBoard: boolean};
-// One board's share of the result: who won chips on it (the most first, then by seat, each with what
-// their hand makes on that board) and the cards that play there for them.
+// What the result lists under one board: who won chips there (the most first, then by seat, each
+// with the hand that won them) and the cards that play there for them.
 export type BoardLook = {index: number; winners: WinnerLook[]; playing: Card[]};
 
 export type ResultLook = {
     handNo: number;
     showdown: boolean;
-    winners: WinnerLook[]; // over every pot and board, the most chips first, then by seat
+    winners: WinnerLook[]; // over every pot and part, the most chips first, then by seat
     shown: ShownLook[]; // in show order
     playing: Card[]; // the cards that play, every board's together
-    // Board by board: one entry a board at a showdown on two or three; one otherwise.
+    // One entry a board at a showdown, each winner under the board their part belongs to — a board's
+    // share under its board, the best of any board under the board that made the hand; one entry,
+    // holding every winner, for a hand won without a showdown.
     boards: BoardLook[];
+    // Whether the pots were paid board by board, on two or three boards: the banner then says a line
+    // a board. False for one board, for a pot paid whole and for a pot won without a showdown: a line
+    // a winner.
+    byBoard: boolean;
 };
 
 const byAmount = (a: WinnerLook, b: WinnerLook): number => b.amount - a.amount || a.seat - b.seat;
+
+// The board a paid part's winner is listed under at a showdown: the part's own board; for the best
+// of any board, the board that made the winner's hand (none while that hand is not shown); none for
+// the whole pot, which is no board's.
+const listedOn = (part: PaidAs | undefined, read: PartRead | null): number | null => {
+    if (part === undefined) return null;
+    switch (part.kind) {
+        case 'board': return part.board;
+        case 'any-board': return read?.board ?? null;
+        case 'whole': return null;
+    }
+};
 
 // The result of the view's hand, or null while there is none.
 export const resultLook = (hand: Pick<HandView, 'no' | 'variant' | 'boards' | 'result'> | null): ResultLook | null => {
     const result = hand?.result;
     if (!hand || !result) return null;
-    // Each board's shares, over every pot (a pot paid uncontested is one part, whatever the boards).
-    const parts = result.pots.map((pot) => paidParts(pot));
-    const boardCount = Math.max(1, ...parts.map((p) => p.length));
-    const byBoard = Array.from({length: boardCount}, () => new Map<number, number>());
+    // Every shown hand, read on each board and once for each part of its game's pot.
+    const reads = result.hands.map((h) => readShown(hand.variant, hand.boards, h));
+    const readOf = new Map(reads.map((read) => [read.seat, read]));
+    // What a winner's hand makes for a part: its name, and whether it plays the board that made it.
+    const look = (seat: number, amount: number, read: PartRead | null): WinnerLook => ({
+        seat, amount, description: read ? describeHand(read.value) : null,
+        playsBoard: read !== null && playsBoardFor(hand.variant, hand.boards[read.board] ?? [], read.value),
+    });
+    // Each winner's chips, pot after pot and part after part: in all, and under the board each part
+    // belongs to. A hand won without a showdown has one list, whatever its boards.
+    const lists = Array.from({length: result.showdown ? Math.max(1, hand.boards.length) : 1}, () => new Map<number, {amount: number; read: PartRead | null}>());
     const totals = new Map<number, number>();
-    for (const pot of parts) {
-        for (const part of pot) {
+    let byBoard = false;
+    for (const pot of result.pots) {
+        const paid = paidAs(hand.variant, hand.boards.length, pot.winners.length);
+        for (const part of paidParts(pot)) {
+            if (namedBoard(paid, part.board) !== null) byBoard = true;
             part.winners.forEach((seat, j) => {
                 const share = part.shares[j];
-                byBoard[part.board].set(seat, (byBoard[part.board].get(seat) ?? 0) + share);
                 totals.set(seat, (totals.get(seat) ?? 0) + share);
+                // The winner's hand for this part, when it was shown.
+                const read = readOf.get(seat)?.parts[part.board] ?? null;
+                const at = result.showdown ? listedOn(paid[part.board], read) : 0;
+                const list = at === null ? undefined : lists[at];
+                if (!list) return;
+                const listed = list.get(seat);
+                list.set(seat, {amount: (listed?.amount ?? 0) + share, read: listed?.read ?? read});
             });
         }
     }
     const first = hand.boards[0] ?? [];
-    const shown = result.hands.map((h): ShownLook => {
-        const read = readShown(hand.variant, hand.boards, h);
-        const reads = read.reads.map((r) => ({best: r.best, description: describeHand(r.value)}));
+    const shown = reads.map((read): ShownLook => {
         const top = read.reads[0] ?? null;
         return {
             seat: read.seat, cards: read.cards, best: top?.best ?? [],
-            description: reads[0]?.description ?? null,
+            description: top ? describeHand(top.value) : null,
             playsBoard: top !== null && playsBoardFor(hand.variant, first, top.value),
-            winner: totals.has(read.seat), reads,
+            winner: totals.has(read.seat),
+            reads: read.reads.map((r) => ({best: r.best, description: describeHand(r.value)})),
         };
     });
-    const bySeat = new Map(shown.map((s) => [s.seat, s]));
-    const look = (seat: number, amount: number, board: number): WinnerLook => {
-        const s = bySeat.get(seat);
-        return {seat, amount, description: s?.reads[board]?.description ?? (board === 0 ? s?.description ?? null : null), playsBoard: board === 0 && (s?.playsBoard ?? false)};
-    };
-    const winners = [...totals.entries()].filter(([, amount]) => amount > 0).map(([seat, amount]) => look(seat, amount, 0)).sort(byAmount);
-    const boards = byBoard.map((shares, index): BoardLook => {
-        const won = [...shares.entries()].filter(([, amount]) => amount > 0).map(([seat, amount]) => look(seat, amount, index)).sort(byAmount);
-        const playing = result.showdown ? [...new Set(won.flatMap((w) => bySeat.get(w.seat)?.reads[index]?.best ?? (index === 0 ? bySeat.get(w.seat)?.best ?? [] : [])))] : [];
-        return {index, winners: won, playing};
+    // Over every pot: each winner with what their hand makes for the first part of the pot — the
+    // board in a one-board game; the best of any board where that is what the pot is paid for.
+    const winners = [...totals.entries()].filter(([, amount]) => amount > 0)
+        .map(([seat, amount]) => look(seat, amount, readOf.get(seat)?.parts[0] ?? null)).sort(byAmount);
+    const boards = lists.map((list, index): BoardLook => {
+        const listed = [...list.entries()].map(([seat, w]) => ({...w, look: look(seat, w.amount, w.read)})).sort((a, b) => byAmount(a.look, b.look));
+        // Paid board by board, a share of no chips names nobody and lights nothing on its board;
+        // otherwise a winner whose share of a pot was nothing still lights the cards that won it.
+        const lit = byBoard ? listed.filter((w) => w.amount > 0) : listed;
+        return {
+            index, winners: listed.filter((w) => w.amount > 0).map((w) => w.look),
+            playing: result.showdown ? [...new Set(lit.flatMap((w) => w.read?.best ?? []))] : [],
+        };
     });
-    // With one board the winners' total over every pot, as it always was: a winner whose share of a
-    // pot was nothing still lights the cards that won it.
-    const playing = result.showdown
-        ? boardCount === 1 ? [...new Set(shown.filter((s) => s.winner).flatMap((s) => s.best))] : [...new Set(boards.flatMap((b) => b.playing))]
-        : [];
-    return {handNo: hand.no, showdown: result.showdown, winners, shown, playing, boards};
+    return {handNo: hand.no, showdown: result.showdown, winners, shown, playing: [...new Set(boards.flatMap((b) => b.playing))], boards, byBoard};
 };
 
 // How a card is drawn while a showdown's result shows: one of the cards that play, or dimmed; null
@@ -98,7 +132,8 @@ export const cardLook = (look: ResultLook | null, card: Card): 'win' | 'dim' | n
 };
 
 // The board whose lift lights a card (choreography's reveal lifts each board in turn): the first it
-// plays on, else the first board.
+// plays on — a board card's own, a hole card's the first board whose winners it plays for — else the
+// first board.
 export const liftBoardOf = (look: ResultLook | null, card: Card): number => {
     if (!look) return 0;
     const k = look.boards.findIndex((b) => b.playing.includes(card));
@@ -126,19 +161,22 @@ export const bannerShows = (hand: Pick<HandView, 'no' | 'phase'> | null, look: R
     !!hand && hand.phase === 'complete' && !!look && look.handNo === hand.no && look.winners.length > 0;
 
 // Whether one player won every board's share of every pot (a part of no chips aside): a scoop,
-// which the banner says in one line.
+// which the banner says in one line. Only of pots paid board by board: a pot paid whole has no
+// boards to win every one of.
 export const scoopOf = (look: ResultLook): number | null => {
-    if (look.boards.length < 2 || look.winners.length !== 1) return null;
+    if (!look.byBoard || look.winners.length !== 1) return null;
     return look.boards.every((b) => b.winners.length === 1 && b.winners[0].seat === look.winners[0].seat) ? look.winners[0].seat : null;
 };
 
 // The banner's words (the first BANNER.rows lines): for each winner it names, the most chips first,
 // the head — "You win 70" for the viewer, "Ana wins 1,200" for anyone else, under their seat's name
 // when the people have not arrived — and the hand's name ("Full house, threes full of fives", with
-// "Plays the board" when it does), or null when no hand was shown. With two or three boards at a
-// showdown, a line a board — "Board 2: Ana wins 600", or its chips player by player — under the hand
-// of the board's largest winner; or one line, with no hand, when one player won every board
-// ("Ana wins every board: 1,800"). seat: whose look the full banner draws; board: the board a line is
+// "Plays the board" when it does), or null when no hand was shown. Where the pots were paid board by
+// board on two or three (ResultLook.byBoard), a line a board — "Board 2: Ana wins 600", or its chips
+// player by player — under the hand of the board's largest winner; or one line, with no hand, when
+// one player won every board ("Ana wins every board: 1,800"). A pot paid whole — the best of any
+// board — is a line a winner like any one-board game's, whatever boards are on the felt, with the
+// hand that won it. seat: whose look the full banner draws; board: the board a line is
 // about, null for the whole hand; short: the head without its chips, where the banner has no room for
 // it whole ("Board 2: Ana", "Ana wins", "You win every board" — each seat's "+N" says the chips), in
 // three parts so that a cut banner never cuts inside a number or a board's name, and a name only to an
@@ -149,7 +187,7 @@ export type BannerLine = {key: string; seat: number; board: number | null; mine:
 export const bannerLines = (look: ResultLook, nameOf: (seat: number) => string | null, mySeat: number | null): BannerLine[] => {
     const name = (seat: number) => nameOf(seat) ?? TABLE_COPY.seat(seat);
     const handOf = (w: WinnerLook) => (w.description ? (w.playsBoard ? `${HAND_COPY.label(w.description)} · ${HAND_COPY.playsBoard}` : HAND_COPY.label(w.description)) : null);
-    if (look.showdown && look.boards.length > 1) {
+    if (look.showdown && look.byBoard) {
         const scoop = scoopOf(look);
         if (scoop !== null) {
             const w = look.winners[0];

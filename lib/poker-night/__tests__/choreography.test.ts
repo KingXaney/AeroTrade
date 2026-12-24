@@ -15,6 +15,7 @@ import type {TableState} from '@/lib/poker-night/types';
 import {clockLeaderOf, wireView} from '@/lib/poker-night/views';
 import {reduce} from '@/lib/poker-night/engine';
 import {A, C, F, R, X, deal, moves, nowOf, ok, runOut, table} from './fixtures';
+import {FOLDED_ON_RIVER, lastMove, SIDE_POT_APART, THIRD_BOARD_WINS, type ChickenScript} from './chicken-hands';
 
 let seq = 0;
 const view = (s: TableState, serverNow = nowOf(s)): DiffableView => wireView(s, {
@@ -108,7 +109,7 @@ describe('one batch', () => {
     it('splits a pot\'s stream between its winners by share', () => {
         const event: TableEvent = {
             kind: 'win', id: '7:win', handNo: 7, uncontested: false, big: false, fresh: true, revealMs: 3000, boards: 1,
-            pots: [{pot: 0, board: 0, amount: 300, winners: [{seat: 1, share: 150}, {seat: 4, share: 150}]}],
+            pots: [{pot: 0, board: 0, onBoard: null, amount: 300, winners: [{seat: 1, share: 150}, {seat: 4, share: 150}]}],
             totals: [{seat: 1, amount: 150}, {seat: 4, amount: 150}],
         };
         const win = scheduleBatch([event]).items[0];
@@ -123,7 +124,7 @@ describe('one batch', () => {
     it('draws a result the table had already shown in place', () => {
         const event: TableEvent = {
             kind: 'win', id: '7:win', handNo: 7, uncontested: true, big: true, fresh: false, revealMs: 1500, boards: 1,
-            pots: [{pot: 0, board: 0, amount: 60, winners: [{seat: 1, share: 60}]}], totals: [{seat: 1, amount: 60}],
+            pots: [{pot: 0, board: 0, onBoard: null, amount: 60, winners: [{seat: 1, share: 60}]}], totals: [{seat: 1, amount: 60}],
         };
         expect(scheduleBatch([event]).items).toEqual([expect.objectContaining({still: true, at: 0, dur: 0})]);
     });
@@ -192,10 +193,10 @@ describe('PLO on three boards', () => {
         const winners = (pot: number) => [{seat: pot % 9, share: 100}, {seat: (pot + 4) % 9, share: 100}];
         const event: TableEvent = {
             kind: 'win', id: '9:win', handNo: 9, uncontested: false, big: true, fresh: true, revealMs: showing, boards: 3,
-            pots: [4, 3, 2, 1, 0].flatMap((pot) => [0, 1, 2].map((board) => ({pot, board, amount: 200, winners: winners(pot + board)}))),
+            pots: [4, 3, 2, 1, 0].flatMap((pot) => [0, 1, 2].map((board) => ({pot, board, onBoard: board, amount: 200, winners: winners(pot + board)}))),
             totals: Array.from({length: 9}, (_, seat) => ({seat, amount: 100})),
         };
-        const hands = Array.from({length: 9}, (_, seat) => ({seat, cards: [0, 1, 2, 3].map((c) => seat * 4 + c), best: [[], [], []], values: [1, 1, 1], winner: true}));
+        const hands = Array.from({length: 9}, (_, seat) => ({seat, cards: [0, 1, 2, 3].map((c) => seat * 4 + c), best: [[], [], []], values: [1, 1, 1], parts: [0, 1, 2].map((board) => ({value: 1, best: [], board})), winner: true}));
         const reveal: TableEvent = {kind: 'reveal', id: '9:reveal', handNo: 9, boards: [[36, 37, 38, 39, 40], [41, 42, 43, 44, 45], [46, 47, 48, 49, 50]], hands, winners: []};
         const within = (batch: Scheduled[], cap: number) => {
             const win = byKind(batch, 'win')[0];
@@ -215,5 +216,88 @@ describe('PLO on three boards', () => {
         const gaps = short.potsOut!.slice(1).map((p, i) => p.at - short.potsOut![i].at);
         for (const gap of gaps) expect(gap).toBeCloseTo(gaps[0]);
         expect(gaps[0]).toBeLessThan(BEAT.POT_GAP);
+    });
+});
+
+// A chicken hand as a rollback leaves one on a table (./chicken-hands): three boards on the felt and
+// ONE part a pot, the best hand of any board. A split is a stack flying to a BOARD's numeral, so a
+// part that is no board's share has none: the pot streams from its pill straight to its winner, as
+// a one-board game's does.
+describe('a pot paid whole to the best of any board', () => {
+    const ended = (script: ChickenScript) => {
+        const {before, move} = lastMove(script);
+        const from = view(before);
+        const s = runOut(moves(before, move));
+        return {s, items: scheduleBatch(diffViews(from, view(s, s.hand!.result!.completedAt), {bigBlind: 20})).items};
+    };
+
+    it('lifts the boards in turn, then streams the pot straight to its winner: no share flies to a board', () => {
+        const {s, items} = ended(THIRD_BOARD_WINS);
+        const reveal = byKind(items, 'reveal')[0];
+        expect(reveal.lifts).toHaveLength(3);
+        const win = byKind(items, 'win')[0];
+        expect(win.bannerAt).toBeGreaterThan(reveal.lifts![2]);
+        expect(win.splits).toBeUndefined();
+        expect(win.potsOut!.map((p) => p.pot)).toEqual([0]);
+        expect(win.streams).toHaveLength(BEAT.STREAM_CHIPS);
+        for (const chip of win.streams!) expect(chip).toMatchObject({pot: 0, part: 0, seat: 0, from: 'pot'});
+        // Nothing waits for a split: the first chip leaves as the pot's pill empties.
+        expect(win.streams![0].at).toBeCloseTo(win.potsOut![0].at);
+        expect(new Set(win.streams!.map((c) => c.key)).size).toBe(win.streams!.length);
+        expect(win.counts!.map((c) => [c.seat, c.amount])).toEqual([[0, 60]]);
+        expect(win.at + win.dur).toBeLessThanOrEqual(s.hand!.result!.revealMs / UNIT_MS + 1e-9);
+    });
+
+    it('streams a side pot and the main pot each from its own pill to its own winner, the side pot first', () => {
+        const {s, items} = ended(SIDE_POT_APART);
+        const win = byKind(items, 'win')[0];
+        expect(win.splits).toBeUndefined();
+        expect(win.potsOut!.map((p) => p.pot)).toEqual([1, 0]);
+        expect(win.potsOut![1].at - win.potsOut![0].at).toBeCloseTo(BEAT.POT_GAP * (win.pace ?? 1));
+        expect(win.streams!.every((c) => c.from === 'pot' && c.part === 0)).toBe(true);
+        expect([...new Set(win.streams!.filter((c) => c.pot === 1).map((c) => c.seat))]).toEqual([1]);
+        expect([...new Set(win.streams!.filter((c) => c.pot === 0).map((c) => c.seat))]).toEqual([0]);
+        expect(win.counts!.map((c) => [c.seat, c.amount])).toEqual([[0, 300], [1, 400]]);
+        expect(win.at + win.dur).toBeLessThanOrEqual(s.hand!.result!.revealMs / UNIT_MS + 1e-9);
+    });
+
+    it('streams a pot won by a fold from its pill, every board on the felt', () => {
+        const {items} = ended(FOLDED_ON_RIVER);
+        const win = byKind(items, 'win')[0];
+        expect(win.splits).toBeUndefined();
+        expect(win.streams!.every((c) => c.from === 'pot' && c.seat === 0)).toBe(true);
+        expect(byKind(items, 'reveal')).toEqual([]);
+    });
+
+    it('reads each part by the board it is told by, never by its place in the pot', () => {
+        // No game of today's pays this pot; the timeline is held to what each part says. The pot's
+        // first part is no board's share and its second is board 1's.
+        const event: TableEvent = {
+            kind: 'win', id: '7:win', handNo: 7, uncontested: false, big: false, fresh: true, revealMs: 0, boards: 2,
+            pots: [
+                {pot: 0, board: 0, onBoard: null, amount: 100, winners: [{seat: 1, share: 100}]},
+                {pot: 0, board: 1, onBoard: 0, amount: 100, winners: [{seat: 2, share: 100}]},
+            ],
+            totals: [{seat: 1, amount: 100}, {seat: 2, amount: 100}],
+        };
+        const win = scheduleBatch([event]).items[0];
+        const leave = win.potsOut![0].at;
+        // One split, the second part's: keyed by the pot and the part, flying to the board it names.
+        expect(win.splits).toEqual([{key: '0:1', pot: 0, board: 0, amount: 100, at: leave}]);
+        const whole = win.streams!.filter((c) => c.part === 0);
+        const onBoard = win.streams!.filter((c) => c.part === 1);
+        expect(whole.length).toBeGreaterThan(0);
+        expect(whole.every((c) => c.from === 'pot' && c.seat === 1)).toBe(true);
+        expect(whole[0].at).toBeCloseTo(leave);
+        expect(onBoard.length).toBeGreaterThan(0);
+        expect(onBoard.every((c) => c.from === 'board' && c.board === 0 && c.seat === 2)).toBe(true);
+        expect(onBoard[0].at).toBeCloseTo(leave + BEAT.SPLIT_LEAD);
+        expect(new Set(win.streams!.map((c) => c.key)).size).toBe(win.streams!.length);
+        // Nor by how many parts the event counts: a count that lied moves nothing on the timeline.
+        const paid = (e: TableEvent) => {
+            const {at, dur, potsOut, splits, streams, counts} = scheduleBatch([e]).items[0];
+            return {at, dur, potsOut, splits, streams, counts};
+        };
+        for (const boards of [1, 3, 9]) expect(paid({...event, boards})).toEqual(paid(event));
     });
 });

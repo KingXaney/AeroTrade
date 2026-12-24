@@ -12,6 +12,10 @@ import {bestHand} from '@/lib/poker-night/variants';
 import type {TableState} from '@/lib/poker-night/types';
 import {clockLeaderOf, wireView} from '@/lib/poker-night/views';
 import {A, C, F, R, X, cards, deal, moves, nowOf, ok, runOut, table} from './fixtures';
+import type {ResultLook} from '@/lib/poker-night/reveal';
+import {expectTypeOf} from 'vitest';
+import {FOLDED_ON_RIVER, played, SAME_ON_TWO, SAME_ON_TWO_WINS, SIDE_POT_APART, THIRD_BOARD, THIRD_BOARD_WINS, TIED_ODD_CHIP} from './chicken-hands';
+import {storedFolds} from './stored-folds';
 
 const view = (s: TableState) => wireView(s, {
     code: 'K7QXM4', seq: 1, serverNow: nowOf(s), nextDueAt: nextDueAt(s), clockLeader: clockLeaderOf(s, {}), presence: {}, watchers: 0, realtimeOk: true, peopleV: 1,
@@ -146,7 +150,7 @@ describe("the banner's words", () => {
         expect(lines).toHaveLength(3);
         for (const line of lines) expect(line.hand).toBe(`${HAND_COPY.label({category: 8, ranks: [12]})} · ${HAND_COPY.playsBoard}`);
         const winners = [0, 1, 2, 3].map((seat) => ({seat, amount: 10, description: null, playsBoard: false}));
-        const many = {handNo: 1, showdown: true, shown: [], playing: [], winners, boards: [{index: 0, winners, playing: []}]};
+        const many = {handNo: 1, showdown: true, shown: [], playing: [], winners, boards: [{index: 0, winners, playing: []}], byBoard: false};
         expect(bannerLines(many, () => 'Bo', null).map((l) => l.seat)).toEqual([0, 1, 2]);
         let t = deal(three(), {board: '2c7d9s3s4c'});
         t = moves(t, F, F);
@@ -294,5 +298,147 @@ describe('the moves of the street', () => {
         const short = actor(s);
         s = moves(s, A);
         expect(streetTags(view(s).hand).get(short)).toMatchObject({allIn: true, amount: 300, text: ACTION_COPY.tag('raise', 300, true)});
+    });
+});
+
+// ── a pot paid whole to the best of any board ──
+//
+// Chicken hands as a rollback leaves them (chicken-hands): three boards, each pot one part. The
+// result is said as a one-board game says it — a line a winner, no board named — and the cards that
+// play light on the board that made the winning hand, and only there; board by board (what the
+// boards sheet draws), a winner is listed under that board, never always the first.
+describe('a pot paid whole to the best of any board', () => {
+    const names = (seat: number) => ['Ana', 'Ben', 'Cy'][seat];
+    const listed = (look: ResultLook) => look.boards.map((b) => b.winners.map((w) => [w.seat, w.amount]));
+    const ROYAL = {category: 8, ranks: [12]};
+
+    it("says one line for the pot's winner, in a one-board game's words, with the hand that won", () => {
+        const look = resultLook(view(played(THIRD_BOARD_WINS)).hand)!;
+        expect(look.showdown).toBe(true);
+        // Seat 0 made a full house on board 1 and a pair on board 2: the hand named is the one that won.
+        expect(look.winners).toEqual([{seat: 0, amount: 60, description: ROYAL, playsBoard: false}]);
+        expect(scoopOf(look)).toBeNull();
+        expect(bannerLines(look, names, 1)).toEqual([{
+            key: 'seat:0', seat: 0, board: null, mine: false, head: TABLE_COPY.banner('Ana', 60), short: {lead: '', name: isolate('Ana'), tail: TABLE_COPY.bannerShortWins}, hand: HAND_COPY.label(ROYAL),
+        }]);
+        expect(bannerLines(look, names, 0)).toEqual([{
+            key: 'seat:0', seat: 0, board: null, mine: true, head: TABLE_COPY.bannerYou(60), short: {lead: TABLE_COPY.bannerShortYou, name: '', tail: ''}, hand: HAND_COPY.label(ROYAL),
+        }]);
+        for (const line of bannerLines(look, names, 1)) expect(`${line.head} ${line.short.lead}${line.short.tail}`).not.toMatch(/board/i);
+    });
+
+    it("lights the winner's five on the board that made them, and only there", () => {
+        const look = resultLook(view(played(THIRD_BOARD_WINS)).hand)!;
+        const [first, second] = THIRD_BOARD.boards.map(cards);
+        // Board 3's ace, king and queen of spades with the jack and ten held.
+        const royal = cards('AsKsQsJsTs');
+        expect([...look.playing].sort()).toEqual([...royal].sort());
+        for (const card of royal) expect(cardLook(look, card)).toBe('win');
+        // Every other card dims: boards 1 and 2 whole (seat 0's full house on board 1 with them), the
+        // rest of board 3, the winner's other two cards and every other hand.
+        const rest = [...first, ...second, ...cards('2d3c'), ...cards('4h5h'), ...cards(THIRD_BOARD.holes[1]), ...cards(THIRD_BOARD.holes[2])];
+        for (const card of rest) expect(cardLook(look, card)).toBe('dim');
+        expect(look.boards.map((b) => [...b.playing].sort())).toEqual([[], [], [...royal].sort()]);
+        // The two held light with board 3's lift; a card that plays nowhere dims with the first.
+        expect(cards('JsTs').map((c) => liftBoardOf(look, c))).toEqual([2, 2]);
+        expect(liftBoardOf(look, cards('4h')[0])).toBe(0);
+        // The pot's winner is listed under the board that made the hand.
+        expect(listed(look)).toEqual([[], [], [[0, 60]]]);
+        expect(look.boards[2].winners[0].description).toEqual(ROYAL);
+        // Each shown hand still reads on every board.
+        expect(look.shown.map((h) => [h.seat, h.winner, h.reads.length])).toEqual([[0, true, 3], [1, false, 3], [2, false, 3]]);
+    });
+
+    it('takes the first of two boards that make the same hand as the board that made it', () => {
+        const look = resultLook(view(played(SAME_ON_TWO_WINS)).hand)!;
+        const aces = {category: 3, ranks: [12, 11, 10]};
+        expect(look.winners).toEqual([{seat: 0, amount: 60, description: aces, playsBoard: false}]);
+        expect(listed(look)).toEqual([[], [[0, 60]], []]);
+        // Board 2's ace, king and queen with the two aces held; board 3 makes the very same hand and none of it lights.
+        expect([...look.playing].sort()).toEqual(cards('AsKcQdAhAd').sort());
+        for (const card of cards(SAME_ON_TWO.boards[2])) expect(cardLook(look, card)).toBe('dim');
+        expect(cards('AhAd').map((c) => liftBoardOf(look, c))).toEqual([1, 1]);
+        expect(bannerLines(look, names, null).map((l) => [l.key, l.board, l.head, l.hand])).toEqual([['seat:0', null, TABLE_COPY.banner('Ana', 60), HAND_COPY.label(aces)]]);
+    });
+
+    it('lists tied winners each under the board that made their hand, and says a line each', () => {
+        const look = resultLook(view(played(TIED_ODD_CHIP)).hand)!;
+        const straight = {category: 4, ranks: [12]};
+        expect(look.winners).toEqual([
+            {seat: 0, amount: 4, description: straight, playsBoard: false}, {seat: 1, amount: 3, description: straight, playsBoard: false},
+        ]);
+        expect(listed(look)).toEqual([[[0, 4]], [], [[1, 3]]]);
+        // Seat 0's five on board 1 and seat 1's on board 3; nothing of board 2.
+        expect([...look.boards[0].playing].sort()).toEqual(cards('QsJdTcAhKd').sort());
+        expect(look.boards[1].playing).toEqual([]);
+        expect([...look.boards[2].playing].sort()).toEqual(cards('AsKhTdQcJh').sort());
+        expect([...look.playing].sort()).toEqual(cards('QsJdTcAhKd AsKhTdQcJh').sort());
+        expect(cards('AhKdQcJh').map((c) => liftBoardOf(look, c))).toEqual([0, 0, 2, 2]);
+        expect(scoopOf(look)).toBeNull();
+        expect(bannerLines(look, names, 1).map((l) => [l.key, l.seat, l.board, l.mine, l.head])).toEqual([
+            ['seat:0', 0, null, false, TABLE_COPY.banner('Ana', 4)],
+            ['seat:1', 1, null, true, TABLE_COPY.bannerYou(3)],
+        ]);
+    });
+
+    it('totals a main pot and a side pot won by different players on different boards, a line a winner', () => {
+        const look = resultLook(view(played(SIDE_POT_APART)).hand)!;
+        const nines = {category: 7, ranks: [7, 3]};
+        expect(look.winners).toEqual([{seat: 1, amount: 400, description: nines, playsBoard: false}, {seat: 0, amount: 300, description: ROYAL, playsBoard: false}]);
+        // The side pot's winner under board 1 (four nines), the main pot's under board 3 (the royal flush).
+        expect(listed(look)).toEqual([[[1, 400]], [], [[0, 300]]]);
+        expect([...look.boards[0].playing].sort()).toEqual(cards('9h9s5c9c9d').sort());
+        expect(look.boards[1].playing).toEqual([]);
+        expect([...look.boards[2].playing].sort()).toEqual(cards('AsKsQsJsTs').sort());
+        expect(scoopOf(look)).toBeNull();
+        expect(bannerLines(look, names, null).map((l) => [l.key, l.board, l.head, l.hand])).toEqual([
+            ['seat:1', null, TABLE_COPY.banner('Ben', 400), HAND_COPY.label(nines)],
+            ['seat:0', null, TABLE_COPY.banner('Ana', 300), HAND_COPY.label(ROYAL)],
+        ]);
+    });
+
+    it('names no board for a pot won by a fold — in chicken, and on the stored tables of two and three boards', () => {
+        const late = resultLook(view(played(FOLDED_ON_RIVER)).hand)!;
+        expect(late.showdown).toBe(false);
+        expect(late.winners).toEqual([{seat: 0, amount: 60, description: null, playsBoard: false}]);
+        expect(late.playing).toEqual([]);
+        expect(listed(late)).toEqual([[[0, 60]]]);
+        expect(bannerLines(late, names, null).map((l) => [l.key, l.board, l.hand])).toEqual([['seat:0', null, null]]);
+        for (const {kind, state} of storedFolds()) {
+            const look = resultLook(view(state).hand)!;
+            const [pot] = state.hand!.result!.pots;
+            const [winner] = pot.winners[0];
+            expect(look.showdown, kind).toBe(false);
+            expect(look.winners.map((w) => [w.seat, w.amount]), kind).toEqual([[winner, pot.amount]]);
+            // One entry, the whole pot's: no board is named and nothing lights.
+            expect(listed(look), kind).toEqual([[[winner, pot.amount]]]);
+            expect(look.playing, kind).toEqual([]);
+            expect(scoopOf(look), kind).toBeNull();
+            expect(bannerLines(look, names, null).map((l) => [l.key, l.board]), kind).toEqual([[`seat:${winner}`, null]]);
+        }
+    });
+
+    it("names a hand its winner shows after a fold by the pot's one part: the best of any board, where PLO's whole pot keeps the first board's", () => {
+        let s = played(FOLDED_ON_RIVER);
+        s = ok(reduce(s, {type: 'show', by: 'p0', at: nowOf(s)}));
+        const look = resultLook(view(s).hand)!;
+        expect(look.showdown).toBe(false);
+        // A full house on board 1 and a royal flush on board 3: the pot's one part is the best of them.
+        expect(look.winners).toEqual([{seat: 0, amount: 60, description: ROYAL, playsBoard: false}]);
+        expect(look.playing).toEqual([]);
+        expect(listed(look)).toEqual([[[0, 60]]]);
+        expect(bannerLines(look, names, null).map((l) => [l.key, l.board, l.hand])).toEqual([['seat:0', null, HAND_COPY.label(ROYAL)]]);
+        // The same cards as PLO: one stored part beside three boards is the whole pot, named as it
+        // always was by what the hand makes on the first board.
+        let plo = deal(three([1000, 1000, 1000], {variant: 'plo', boards: 3}), THIRD_BOARD);
+        plo = moves(plo, C, C, X, X, X, X, X, X, X, R(40), F, F);
+        plo = ok(reduce(plo, {type: 'show', by: 'p0', at: nowOf(plo)}));
+        expect(resultLook(view(plo).hand)!.winners).toEqual([{seat: 0, amount: 60, description: {category: 6, ranks: [2, 3]}, playsBoard: false}]);
+    });
+
+    it('always says whether the pots were paid board by board: a look that left it out does not compile', () => {
+        // Held by the typecheck: the banner says a line a board, or one line for a scoop, only where
+        // the look says so, and nothing guesses it from how many boards or parts there are.
+        expectTypeOf<ResultLook['byBoard']>().toEqualTypeOf<boolean>();
     });
 });

@@ -6,13 +6,15 @@
 // faint outline on the cloth. data-pn-board is the hook a test reads; the group's name reads the
 // cards aloud.
 //
-// PLO on two or three boards: one row of five a board, where the stage laid them (one over another,
+// Two or three boards: one row of five a board, where the stage laid them (one over another,
 // side by side, or cascaded, each lower board over the foot of the one above with every card's index
 // in sight: data-pn-arrangement on the set), each with its numeral on the felt when there was room
 // (.pn-board-label) and its own name read aloud ("Board 2: …"). Every board turns its street's cards
 // in turn, and at a showdown each board's cards that play light board after board (no lift, which
-// would cover the board above: the ring and glow alone). The whole block is one button that opens
-// the boards larger (BoardsSheet), which on a phone with every seat taken is where they read best.
+// would cover the board above: the ring and glow alone) — which cards those are is the result's to
+// say (lib/poker-night/reveal: where the pot is paid whole to the best of any board, only the board
+// that made a winner's hand has any). The whole block is one button that opens the boards larger
+// (BoardsSheet), which on a phone with every seat taken is where they read best.
 
 import type {CSSProperties} from "react";
 import {animsOf, animVars, liftAtFor, type LiveAnim} from "@/components/poker-night/anim";

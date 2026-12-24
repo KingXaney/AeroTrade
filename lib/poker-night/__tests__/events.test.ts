@@ -16,6 +16,10 @@ import {diffViews, EVENT_KINDS, type DiffableView, type TableEvent} from '@/lib/
 import type {TableState} from '@/lib/poker-night/types';
 import {clockLeaderOf, wireView} from '@/lib/poker-night/views';
 import {A, C, F, R, X, cards, deal, moves, nowOf, ok, pidOf, runOut, table} from './fixtures';
+import {FOLDED_BEFORE_FLOP, lastMove, SIDE_POT_APART, THIRD_BOARD, THIRD_BOARD_WINS, type ChickenScript} from './chicken-hands';
+import {expectTypeOf} from 'vitest';
+import type {PotPayout, RevealedHand} from '@/lib/poker-night/events';
+import type {PartRead} from '@/lib/poker-night/variants';
 
 let seq = 0;
 // A view of the state as the room would send it, each a version newer than the last, read at the
@@ -307,5 +311,93 @@ describe('Triple T\'s throw-away', () => {
         expect(throws.map((i) => i.dur)).toEqual([2.5, 2.5, 2.5]);
         expect(throws[1].at - throws[0].at).toBeCloseTo(0.3);
         expect(batch.items.some((i) => i.event.kind === 'discarded')).toBe(false);
+    });
+});
+
+// A chicken hand as a rollback leaves one on a table (./chicken-hands): three boards, and each pot
+// ONE part — the whole pot to the best hand of any board. So a pot's part is no board's share: the
+// win event says which board each part is told by (none here), and a shown hand says what it makes
+// for the pot's part, with the board that made it, beside what it makes on every board.
+describe('a pot paid whole to the best of any board', () => {
+    // The events between the view before a hand's last move and the view of its result.
+    const ended = (script: ChickenScript) => {
+        const {before, move} = lastMove(script);
+        const from = view(before);
+        const s = runOut(moves(before, move));
+        return {s, events: diffViews(from, view(s, s.hand!.result!.completedAt))};
+    };
+
+    it('pays the pot in one part told by no board, and reads every shown hand for that part', () => {
+        const {s, events} = ended(THIRD_BOARD_WINS);
+        const [reveal] = only(events, 'reveal');
+        expect(reveal.boards).toEqual(THIRD_BOARD.boards.map(cards));
+        // Board by board as every game's shown hand reads: three boards, three readings...
+        expect(reveal.hands.every((h) => h.best.length === 3 && h.values.length === 3)).toBe(true);
+        // ...and one for the pot's one part, with the board that made it: seat 0's royal flush is
+        // board 3's, seat 1's four nines board 1's, seat 2's flush board 3's.
+        const by = (seat: number) => reveal.hands.find((h) => h.seat === seat)!;
+        expect([0, 1, 2].map((seat) => by(seat).parts.map((p) => p.board))).toEqual([[2], [0], [2]]);
+        const top = by(0);
+        expect(top.parts).toEqual([{value: top.values[2], best: top.best[2], board: 2}]);
+        expect([...top.best[2]].sort((a, b) => a - b)).toEqual(cards('TsJsQsKsAs'));
+        expect([0, 1, 2].map((seat) => by(seat).winner)).toEqual([true, false, false]);
+        expect(reveal.winners).toEqual([0]);
+        const [win] = only(events, 'win');
+        expect(win).toMatchObject({boards: 1, uncontested: false, fresh: true, revealMs: s.hand!.result!.revealMs});
+        expect(win.pots).toEqual([{pot: 0, board: 0, onBoard: null, amount: 60, winners: [{seat: 0, share: 60}]}]);
+        expect(win.totals).toEqual([{seat: 0, amount: 60}]);
+        const ids = events.map((e) => e.id);
+        expect(new Set(ids).size).toBe(ids.length);
+    });
+
+    it('pays a side pot and the main pot each in one part, the side pot first, after every board ran out', () => {
+        const {events} = ended(SIDE_POT_APART);
+        expect(only(events, 'board').map((e) => `${e.street}:${e.board}`)).toEqual([
+            'flop:0', 'flop:1', 'flop:2', 'turn:0', 'turn:1', 'turn:2', 'river:0', 'river:1', 'river:2',
+        ]);
+        const [win] = only(events, 'win');
+        expect(win).toMatchObject({boards: 1, uncontested: false});
+        expect(win.pots).toEqual([
+            {pot: 1, board: 0, onBoard: null, amount: 400, winners: [{seat: 1, share: 400}]},
+            {pot: 0, board: 0, onBoard: null, amount: 300, winners: [{seat: 0, share: 300}]},
+        ]);
+        expect(win.totals).toEqual([{seat: 0, amount: 300}, {seat: 1, amount: 400}]);
+    });
+
+    it('says the board of each part that is a board\'s share, and none for a pot won without a showdown or on one board', () => {
+        // PLO on the same cards: three parts a pot, each a board's.
+        let s = deal(three([1000, 1000, 1000], {variant: 'plo', boards: 3}), THIRD_BOARD);
+        s = moves(s, C, C, X, X, X, X, X, X, X, X, X);
+        const river = view(s);
+        s = moves(s, X);
+        const [split] = only(diffViews(river, view(s, s.hand!.result!.completedAt)), 'win');
+        expect(split.boards).toBe(3);
+        expect(split.pots.map((p) => [p.board, p.onBoard, p.winners.map((w) => w.seat)])).toEqual([[0, 0, [1]], [1, 1, [1]], [2, 2, [0]]]);
+        // Won by a fold, whatever the boards and whichever the game: one part, and no board's.
+        let t = deal(three([1000, 1000, 1000], {variant: 'plo', boards: 3}), THIRD_BOARD);
+        const dealt = view(t);
+        t = moves(t, F, F);
+        expect(only(diffViews(dealt, view(t)), 'win')[0].pots.map((p) => [p.board, p.onBoard])).toEqual([[0, null]]);
+        const folded = only(ended(FOLDED_BEFORE_FLOP).events, 'win')[0];
+        expect(folded).toMatchObject({boards: 1, uncontested: true, totals: [{seat: 1, amount: 20}]});
+        expect(folded.pots).toEqual([{pot: 0, board: 0, onBoard: null, amount: 20, winners: [{seat: 1, share: 20}]}]);
+        expect(only(ended(FOLDED_BEFORE_FLOP).events, 'reveal')).toEqual([]);
+        // One board: its part is the board, and with one board there is none to tell apart.
+        let u = deal(three(), {board: '2c7d9s3s4c'});
+        u = moves(u, C, C, X, X, X, X, X, X, X, X, X);
+        const last = view(u);
+        u = moves(u, X);
+        const one = diffViews(last, view(u, u.hand!.result!.completedAt));
+        expect(only(one, 'win')[0].pots.map((p) => [p.board, p.onBoard])).toEqual([[0, null]]);
+        // A hand shown on one board reads one part, the board's own.
+        for (const h of only(one, 'reveal')[0].hands) expect(h.parts).toEqual([{value: h.values[0], best: h.best[0], board: 0}]);
+    });
+
+    it('cannot be told without them: a part of a win says the board it is told by, and a shown hand its read of every part', () => {
+        // Held by the typecheck. No reader takes a part's place in its pot for a board, or counts a
+        // pot's parts to guess what they are: a win whose part did not say, or a reveal whose hand
+        // did not, would have no reading at all — so neither compiles.
+        expectTypeOf<PotPayout['onBoard']>().toEqualTypeOf<number | null>();
+        expectTypeOf<RevealedHand['parts']>().toEqualTypeOf<PartRead[]>();
     });
 });

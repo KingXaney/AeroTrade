@@ -105,9 +105,10 @@ Part 2 of 4: the rest is `.claude/rules/poker-night.md`, `.claude/rules/poker-ni
   lands, growing from its middle (`.pn-banner-drop`), so on its way in it covers nothing its place
   does not.
 - PLO's two and three boards (P6; `config.ENABLED.boards` 3, PLO alone): each board its own run,
-  every board turned together; each pot split evenly between the boards (`pots.splitBoards`, the odd
-  chips to board 1, then 2) and each board's part to its strongest eligible hand; the wire sends each
-  paid pot's winners board by board and the page rebuilds the shares with `pots.paidParts`.
+  every board turned together; each pot split evenly between its parts — in PLO, as in every game
+  dealt today, a part is a board — (`pots.splitBoards`, the odd chips to board 1, then 2) and each
+  board's part to its strongest eligible hand; the wire sends each paid pot's winners part by part
+  and the page rebuilds the shares with `pots.paidParts`.
   `stage.stageLayout`'s fourth argument lays them out as one block (`stage.board`, each board in
   `stage.boards`) — stacked, side by side or cascaded (`CASCADE_STEP` leaves every card's index
   band, `INDEX_BAND`, in sight), each board's numeral at its left where there is room and it
@@ -130,7 +131,11 @@ Part 2 of 4: the rest is `.claude/rules/poker-night.md`, `.claude/rules/poker-ni
   one line only when one player won every board's share of every pot. The choreography turns each
   street board by board, flies each pot's shares to the boards' numerals (`stage.boardAnchor`)
   before each board's stream, and plays a pay-out that would outlast the result's `revealMs`
-  faster, in proportion (`Scheduled.pace` scales the flights). The dock says each board's kind
+  faster, in proportion (`Scheduled.pace` scales the flights). Each of those reads a pot's part by
+  its kind, never its place in the pot (`variants.paidAs`, `namedBoard`;
+  `.claude/rules/poker-night-games.md`): a pot paid in one part — won without a showdown, or whole
+  to the best hand of any board — is a line a winner and streams straight from its pill, whatever
+  boards are on the felt. The dock says each board's kind
   behind its numeral's badge (`dock.boardStrengths`, `components/poker-night/HandStrength`,
   `.pn-board-num`), each board's part whole on its line and the line breaking only between boards;
   the hand log and the announcer board by board; the boards' count is picked under PLO by

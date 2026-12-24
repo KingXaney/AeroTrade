@@ -13,6 +13,9 @@ import type {HandSummary, TableState} from '@/lib/poker-night/types';
 import type {People} from '@/lib/poker-night/view-types';
 import {handLogView, historyView, publicView} from '@/lib/poker-night/views';
 import {A, C, F, R, X, actBy, actorPid, cards, deal, moves, ok, pidOf, runOut, table} from './fixtures';
+import type {LogHand} from '@/lib/poker-night/hand-log';
+import {FOLDED_ON_RIVER, played, SIDE_POT_APART, THIRD_BOARD, THIRD_BOARD_WINS, TIED_ODD_CHIP} from './chicken-hands';
+import {storedFoldRows} from './stored-folds';
 
 const FSI = String.fromCodePoint(0x2068);
 const PDI = String.fromCodePoint(0x2069);
@@ -207,5 +210,63 @@ describe('Triple T', () => {
         expect(theirs.join(' ')).not.toContain(HAND_COPY.cardShort(cards('7c')[0]));
         const watcher = historyHandLog(historyView(summary, null), people(3), null).lines.map((l) => plain(l.text));
         expect(watcher.join(' ')).not.toMatch(/threw away/);
+    });
+});
+
+// A chicken hand as a rollback leaves it (chicken-hands): three boards, each pot one part. A shown
+// hand still says what it makes on each board; each pot's winner is said once — the whole pot, with
+// the hand that won it — in the words a one-board game's log uses, no board named.
+describe('a pot paid whole to the best of any board', () => {
+    const logOf = (state: TableState): LogHand => {
+        const view = publicView(state);
+        const nameOf = seatNamer((seat) => view.seats[seat]?.pid ?? null, people(3));
+        return currentHandLog(state.hand!.no, handLogView(state), view.hand!, view.hand!.result, nameOf);
+    };
+    const said = (log: LogHand, kind: string): string[] => log.lines.filter((l) => l.kind === kind).map((l) => plain(l.text));
+
+    it("says what each shown hand makes on each board, and the pot's winner once with the hand that won", () => {
+        const {state, summary} = finish(THIRD_BOARD_WINS.start(), ...THIRD_BOARD_WINS.script);
+        const log = logOf(state);
+        // The streets and the shown hands read board by board, as on any three boards.
+        expect(said(log, 'street')).toHaveLength(9);
+        expect(said(log, 'show').find((t) => t.startsWith('P0')))
+            .toBe(`P0 shows ${HAND_COPY.cardsShort(cards(THIRD_BOARD.holes[0]))}: on board 1 a full house, fours full of fives; on board 2 a pair of eights; on board 3 a royal flush.`);
+        // One line for the pot and no board named: seat 0 lost boards 1 and 2 and takes it whole.
+        expect(said(log, 'result')).toEqual(['P0 wins 60 with a royal flush.']);
+        expect(log.lines.some((l) => l.kind === 'note' && plain(l.text).includes('plays the board'))).toBe(false);
+        expect(new Set(log.lines.map((l) => l.key)).size).toBe(log.lines.length);
+        // History reads the same.
+        const past = historyHandLog(historyView(summary, pidOf(1)), people(3), pidOf(1));
+        expect(said(past, 'result')).toEqual(['P0 wins 60 with a royal flush.']);
+        expect(said(past, 'show')).toEqual(said(log, 'show'));
+        expect(said(past, 'street')).toHaveLength(9);
+    });
+
+    it("numbers the pots and says each pot's winner once, a side pot won on another board than the main pot", () => {
+        const log = logOf(played(SIDE_POT_APART));
+        expect(said(log, 'result')).toEqual([
+            'P0 wins 300 from the main pot with a royal flush.',
+            'P1 wins 400 from side pot 1 with four of a kind, nines.',
+        ]);
+        expect(new Set(log.lines.map((l) => l.key)).size).toBe(log.lines.length);
+    });
+
+    it('splits a tied pot share by share in one line', () => {
+        const {state, summary} = finish(TIED_ODD_CHIP.start(), ...TIED_ODD_CHIP.script);
+        expect(said(logOf(state), 'result')).toEqual(['Split pot: P0 takes 4, P1 takes 3.']);
+        expect(said(historyHandLog(historyView(summary, null), people(3), null), 'result')).toEqual(['Split pot: P0 takes 4, P1 takes 3.']);
+    });
+
+    it('says a pot won by a fold once, whatever the boards — in chicken, and in the stored rows of three boards', () => {
+        const {state, summary} = finish(FOLDED_ON_RIVER.start(), ...FOLDED_ON_RIVER.script);
+        expect(said(logOf(state), 'result')).toEqual(['Everyone else folded: P0 takes 60.']);
+        expect(said(historyHandLog(historyView(summary, null), people(3), null), 'result')).toEqual(['Everyone else folded: P0 takes 60.']);
+        // The winner shows: the hand named for the pot is its one part's, the best of any board.
+        const shown = ok(reduce(state, {type: 'show', by: pidOf(0), at: state.hand!.result!.completedAt + 500}));
+        expect(said(logOf(shown), 'result')).toEqual(['P0 wins 60 with a royal flush.']);
+        // Two rows a table of state version 2 wrote: three boards, one pot of one part, nothing shown.
+        const rows = storedFoldRows().map((row) => historyHandLog(historyView(row, null), people(3), null));
+        expect(rows.map((log) => said(log, 'result'))).toEqual([['Everyone else folded: P2 takes 50.'], ['Everyone else folded: P0 takes 140.']]);
+        for (const log of rows) expect(new Set(log.lines.map((l) => l.key)).size).toBe(log.lines.length);
     });
 });

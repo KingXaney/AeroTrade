@@ -210,7 +210,7 @@ describe('the cues', () => {
         expect(new Set(cues.map((c) => c.key)).size).toBe(6);
         expect(new Set(cues.map((c) => JSON.stringify(soundParts(c.sound, c.seed)))).size).toBe(6);
         const win: TableEvent = {
-            ...base, id: '7:win', kind: 'win', pots: [{pot: 0, board: 0, amount: 100, winners: [{seat: 1, share: 100}]}], boards: 1, totals: [{seat: 1, amount: 100}],
+            ...base, id: '7:win', kind: 'win', pots: [{pot: 0, board: 0, onBoard: null, amount: 100, winners: [{seat: 1, share: 100}]}], boards: 1, totals: [{seat: 1, amount: 100}],
             uncontested: false, big: false, fresh: true, revealMs: 3000,
         };
         const paid = scheduleBatch([win]).items.map((s) => ({...s, offset: 0}));

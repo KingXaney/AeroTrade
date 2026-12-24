@@ -4,10 +4,13 @@
 // (its whole log) with the view's game, boards and result; an earlier hand from GET
 // detail?part=history, which carries its own players, boards, shown hands and pots — and the cards
 // shown to the viewer alone, answering their ask, which only their own history holds. With two or
-// three boards (PLO) each street's cards come board by board, a shown hand says what it makes on
-// each, and each pot's share on each board has its own line. In Triple T a throw-away is a line that
-// names no card ("Ana throws away a card."), but the reader's own: the card they threw away is theirs
-// to read, in this hand's log and their history of it alone.
+// three boards each street's cards come board by board and a shown hand says what it makes on each;
+// a pot has a line for each part it was paid in — each board's share where its game pays board by
+// board (PLO), under its board's name on two or three; one line, naming no board, for a pot paid
+// whole to the best of any board, with the hand that won it — and one line, whatever the game, for a
+// pot won without a showdown (lib/poker-night/variants.paidAs reads a stored pot's parts). In Triple
+// T a throw-away is a line that names no card ("Ana throws away a card."), but the reader's own: the
+// card they threw away is theirs to read, in this hand's log and their history of it alone.
 //
 // A seat's name is the player's who sat there in that hand; one the room has let go of reads as
 // its seat ("Seat 3"), never as a blank.
@@ -18,7 +21,7 @@ import {STREETS} from '@/lib/poker-night/config';
 import {describeHand} from '@/lib/poker-night/hand-name';
 import {paidParts} from '@/lib/poker-night/pots';
 import type {Street, Variant} from '@/lib/poker-night/types';
-import {playsBoardFor, readShown} from '@/lib/poker-night/variants';
+import {namedBoard, paidAs, playsBoardFor, readShown} from '@/lib/poker-night/variants';
 import type {HandEntryView, HandResultView, HandSummaryView, People, ShownCardsView} from '@/lib/poker-night/view-types';
 
 export type LogLineKind = 'street' | 'move' | 'show' | 'result' | 'note';
@@ -76,31 +79,33 @@ const moveLines = (no: number, entries: readonly HandEntryView[], boards: readon
 // A game and its boards: what a shown hand is read against.
 export type LogMode = {variant: Variant; boards: readonly (readonly Card[])[]};
 
-// A shown hand's cards and its value on each board (none before the flop).
-type ReadHand = {seat: number; cards: Card[]; values: number[]};
+// A shown hand's cards, its value on each board and its value for each part of its game's pot (none
+// before the flop).
+type ReadHand = {seat: number; cards: Card[]; values: number[]; parts: number[]};
 
 const readHand = (mode: LogMode, shown: ShownCardsView): ReadHand => {
     const read = readShown(mode.variant, mode.boards, shown);
-    return {seat: read.seat, cards: read.cards, values: read.reads.map((r) => r.value)};
+    return {seat: read.seat, cards: read.cards, values: read.reads.map((r) => r.value), parts: read.parts.map((r) => r.value)};
 };
 
-const phraseOf = (hand: ReadHand | undefined, board = 0): string | null => {
-    const value = hand?.values[board];
-    return value === undefined ? null : HAND_COPY.phrase(describeHand(value));
-};
+const phrase = (value: number | undefined): string | null => (value === undefined ? null : HAND_COPY.phrase(describeHand(value)));
+
+// What a shown hand makes on a board, and what it makes for a part of the pot.
+const phraseOf = (hand: ReadHand | undefined, board = 0): string | null => phrase(hand?.values[board]);
+const partPhraseOf = (hand: ReadHand | undefined, part: number): string | null => phrase(hand?.parts[part]);
 
 type Pot = {amount: number; winners: readonly (readonly number[])[]};
 
-// The hands shown (each with its name once the flop is out, and a hand that plays the board said
-// so), then each pot's winners — the main pot first, side pots after, by number — or the one player
-// everyone else folded to.
+// The hands shown (each with its name once the flop is out — on each board, with two or three — and
+// a hand that plays the board said so), then each pot's winners — the main pot first, side pots
+// after, by number — or the one player everyone else folded to.
 const resultLines = (no: number, mode: LogMode, hands: readonly ReadHand[], pots: readonly Pot[], nameOf: SeatNamer): LogLine[] => {
     const lines: LogLine[] = [];
     const board = mode.boards[0] ?? [];
     const several = mode.boards.length > 1;
     for (const h of hands) {
-        const phrase = several ? LOG_COPY.onBoards(mode.boards.map((_, k) => phraseOf(h, k))) || null : phraseOf(h);
-        lines.push({key: `${no}:show:${h.seat}`, kind: 'show', text: LOG_COPY.shows(nameOf(h.seat), HAND_COPY.cardsShort(h.cards), phrase), seat: h.seat});
+        const made = several ? LOG_COPY.onBoards(mode.boards.map((_, k) => phraseOf(h, k))) || null : phraseOf(h);
+        lines.push({key: `${no}:show:${h.seat}`, kind: 'show', text: LOG_COPY.shows(nameOf(h.seat), HAND_COPY.cardsShort(h.cards), made), seat: h.seat});
         if (!several && h.values.length > 0 && playsBoardFor(mode.variant, board, h.values[0])) {
             lines.push({key: `${no}:board:${h.seat}`, kind: 'note', text: LOG_COPY.playsBoard(nameOf(h.seat)), seat: h.seat});
         }
@@ -108,19 +113,20 @@ const resultLines = (no: number, mode: LogMode, hands: readonly ReadHand[], pots
     const bySeat = new Map(hands.map((h) => [h.seat, h]));
     pots.forEach((pot, i) => {
         const index: PotIndex = pots.length === 1 ? null : i;
-        const parts = paidParts(pot);
-        // A pot on one board (or paid uncontested): one line; on two or three, a line for each
-        // board's share — a share of no chips has none.
-        for (const part of parts) {
-            const board = parts.length > 1 ? part.board : null;
-            const key = board === null ? `${no}:pot:${i}` : `${no}:pot:${i}:${board}`;
+        // A line for each part the pot was paid in, the part read by its kind: a board's share on two
+        // or three says its board, and one of no chips has no line; a pot paid in one part — on one
+        // board, to the best of any board, or uncontested — is one line and names none.
+        const paid = paidAs(mode.variant, mode.boards.length, pot.winners.length);
+        for (const part of paidParts(pot)) {
+            const board = namedBoard(paid, part.board);
+            const key = board === null && part.board === 0 ? `${no}:pot:${i}` : `${no}:pot:${i}:${part.board}`;
             const shares = part.winners.map((seat, j) => ({seat, share: part.shares[j]}));
             if (shares.length === 0 || (board !== null && part.amount === 0)) continue;
             if (hands.length === 0 && shares.length === 1) {
                 lines.push({key, kind: 'result', text: LOG_COPY.uncontested(nameOf(shares[0].seat), shares[0].share), seat: shares[0].seat});
             } else if (shares.length === 1) {
                 const seat = shares[0].seat;
-                lines.push({key, kind: 'result', text: LOG_COPY.wins(nameOf(seat), shares[0].share, phraseOf(bySeat.get(seat), part.board), index, board), seat});
+                lines.push({key, kind: 'result', text: LOG_COPY.wins(nameOf(seat), shares[0].share, partPhraseOf(bySeat.get(seat), part.board), index, board), seat});
             } else {
                 lines.push({key, kind: 'result', text: LOG_COPY.split(shares.map((s) => ({name: nameOf(s.seat), amount: s.share})), index, board), seat: null});
             }
