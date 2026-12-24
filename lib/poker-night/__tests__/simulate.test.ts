@@ -12,7 +12,8 @@
 // leave meets — is played out, never folded.
 //
 // After every step: the chips add up, every number is a whole, non-negative count, nobody sits twice
-// and no card is dealt twice, the player on the clock is live, holds chips and has to act, and the
+// and no card is dealt twice, a live hand always has something due on the clock, of the kind its
+// phase is owed (./always-due), the player on the clock is live, holds chips and has to act, and the
 // moves they are offered are exactly the ones a replay of the street's log allows (in PLO, capped at the
 // pot as the log adds it up; an all-in above the cap refused); a plan to leave
 // after the hand only on a seat dealt into the live hand, never with a sit-out; requests only from
@@ -50,6 +51,7 @@ import {paidParts} from '@/lib/poker-night/pots';
 import type {Card, GameConfig, HostOp, Legal, Move, PreAction, TableAction, TableState, Variant} from '@/lib/poker-night/types';
 import {readShown} from '@/lib/poker-night/variants';
 import {mulberry32} from '@/lib/random';
+import {dueProblem} from './always-due';
 import {deepFreeze, pidOf, T0} from './fixtures';
 
 const DEFAULT_SEEDS = 100;
@@ -446,6 +448,9 @@ const night = (seed: number, counters: Counters) => {
             if (!hand.result || hand.actor !== null) fail('a complete hand without its result');
             return;
         }
+        // The hand is live, so something is due, of the kind its phase is owed: else the table stalls.
+        const stalled = dueProblem(st);
+        if (stalled) fail(stalled);
         for (const p of hand.seats) {
             if (st.seats[p.seat]?.pid !== p.pid) fail('a dealt seat changed hands mid-hand');
             if ((p.folded || p.allIn) && p.pre !== null) fail('a pre-action on a folded or all-in seat');

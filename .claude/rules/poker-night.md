@@ -142,7 +142,9 @@ Part 1 of 4: the rest is `.claude/rules/poker-night-table.md`, `.claude/rules/po
   would say), and their own `allowAsks`; `PlayerView.nudge` is their nudge count (below).
 - Conservation: Σ stacks + Σ committed to a live hand + Σ cashed out = Σ bought
   (`lib/poker-night/ledger.conservation`), checked after every step of
-  `lib/poker-night/__tests__/simulate.test.ts` (100 seeded nights; `PN_SIM_SEEDS=1000` runs more).
+  `lib/poker-night/__tests__/simulate.test.ts` (100 seeded nights; `PN_SIM_SEEDS=1000` runs more),
+  as is that a live hand always has something due (`clock.nextDue`) of the kind its phase is
+  owed (`lib/poker-night/__tests__/always-due.OWN_DUE`, a row a live phase), else its table stalls.
   Chips are bought only when they land (`recordBuy`), so a pending buy is not yet bought; net is
   chips + cashed out − bought, with chips counting what is in a live pot, steady mid-hand.
 - A stored state field never changes meaning without bumping `STATE_VERSION`
