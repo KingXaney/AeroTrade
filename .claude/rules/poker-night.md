@@ -159,7 +159,14 @@ Part 1 of 4: the rest is `.claude/rules/poker-night-table.md`, `.claude/rules/po
   live one is frozen: its schema keeps lists and limits of its own (its games, streets, scenes and
   felts, its config's ranges and rules) and reads none of `config`'s, so a list that grows never
   widens it — a state labelled 2 that names `chicken` or holds a hand of five is refused — and only
-  the live schema reads the live lists. `migrate.test.ts` holds each version to its own shape
+  the live schema reads the live lists. `lib/poker-night/__tests__/stored-shapes.test.ts` pins each
+  stored shape whole (its JSON Schema, held to a `shape-*.json` fixture written once:
+  `PN_WRITE_SHAPES=1` writes a pin that is missing and never one that is there, and the test's
+  header says what a failing pin asks for) and bends the baselines for what no print shows (a rule
+  between fields, from both sides; a value of another type at every place a pin names),
+  `stored-v1-step.test.ts` holds version 1's step, of a state and of a PokerHand row, to what the
+  files themselves hold, and `stored-v2-plan.test.ts` takes a stored version 2 document through
+  the store's own plan. `migrate.test.ts` holds each version to its own shape
   (`fitsVersion`), since the reader also checks an old state as version 3, which would hide a
   frozen shape grown too wide. That last check stays through every later version: version 1's shape
   takes what no step can mend (a run short of five cards, a board of two, a pot nobody won), and it

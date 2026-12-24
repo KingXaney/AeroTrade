@@ -1,0 +1,1070 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {
+    "askCooldowns": {
+      "items": {
+        "prefixItems": [
+          {
+            "minLength": 1,
+            "type": "string"
+          },
+          {
+            "minLength": 1,
+            "type": "string"
+          },
+          {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          }
+        ],
+        "type": "array"
+      },
+      "type": "array"
+    },
+    "button": {
+      "anyOf": [
+        {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "closing": {
+      "type": "boolean"
+    },
+    "config": {
+      "additionalProperties": false,
+      "properties": {
+        "ante": {
+          "maximum": 100000,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "bigBlind": {
+          "maximum": 100000,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "boards": {
+          "anyOf": [
+            {
+              "const": 1,
+              "type": "number"
+            },
+            {
+              "const": 2,
+              "type": "number"
+            },
+            {
+              "const": 3,
+              "type": "number"
+            }
+          ]
+        },
+        "buyInMax": {
+          "maximum": 10000000,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "buyInMin": {
+          "maximum": 10000000,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "maxRebuys": {
+          "anyOf": [
+            {
+              "maximum": 20,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "pauseSeconds": {
+          "maximum": 15,
+          "minimum": 3,
+          "type": "integer"
+        },
+        "rebuys": {
+          "enum": [
+            "off",
+            "approve"
+          ],
+          "type": "string"
+        },
+        "seats": {
+          "maximum": 9,
+          "minimum": 2,
+          "type": "integer"
+        },
+        "sitOutAfter": {
+          "maximum": 5,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "smallBlind": {
+          "maximum": 100000,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "turnSeconds": {
+          "maximum": 120,
+          "minimum": 15,
+          "type": "integer"
+        },
+        "variant": {
+          "enum": [
+            "holdem",
+            "plo",
+            "triple-t",
+            "chicken"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "ante",
+        "bigBlind",
+        "boards",
+        "buyInMax",
+        "buyInMin",
+        "maxRebuys",
+        "pauseSeconds",
+        "rebuys",
+        "seats",
+        "sitOutAfter",
+        "smallBlind",
+        "turnSeconds",
+        "variant"
+      ],
+      "type": "object"
+    },
+    "configV": {
+      "maximum": 9007199254740991,
+      "minimum": 0,
+      "type": "integer"
+    },
+    "createdAt": {
+      "maximum": 9007199254740991,
+      "minimum": 0,
+      "type": "integer"
+    },
+    "hand": {
+      "anyOf": [
+        {
+          "properties": {
+            "actor": {
+              "anyOf": [
+                {
+                  "maximum": 9007199254740991,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "ante": {
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "asks": {
+              "items": {
+                "prefixItems": [
+                  {
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  {
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  },
+                  {
+                    "maximum": 4,
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                ],
+                "type": "array"
+              },
+              "type": "array"
+            },
+            "bigBlind": {
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "bigBlindSeat": {
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "boards": {
+              "items": {
+                "items": {
+                  "maximum": 51,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "maxItems": 5,
+                "type": "array"
+              },
+              "maxItems": 3,
+              "minItems": 1,
+              "type": "array"
+            },
+            "button": {
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "currentBet": {
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "deadline": {
+              "anyOf": [
+                {
+                  "maximum": 9007199254740991,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "deck": {
+              "items": {
+                "items": {
+                  "maximum": 51,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "maxItems": 5,
+                "minItems": 5,
+                "type": "array"
+              },
+              "maxItems": 3,
+              "minItems": 1,
+              "type": "array"
+            },
+            "discards": {
+              "items": {
+                "prefixItems": [
+                  {
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  {
+                    "maximum": 51,
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                ],
+                "type": "array"
+              },
+              "type": "array"
+            },
+            "increment": {
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "lastAggressor": {
+              "anyOf": [
+                {
+                  "maximum": 9007199254740991,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "log": {
+              "items": {
+                "prefixItems": [
+                  {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  },
+                  {
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  {
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  {
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  {
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  {
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  }
+                ],
+                "type": "array"
+              },
+              "type": "array"
+            },
+            "logDropped": {
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "nextStreetAt": {
+              "anyOf": [
+                {
+                  "maximum": 9007199254740991,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "no": {
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "phase": {
+              "enum": [
+                "discard",
+                "betting",
+                "runout",
+                "complete"
+              ],
+              "type": "string"
+            },
+            "result": {
+              "anyOf": [
+                {
+                  "properties": {
+                    "completedAt": {
+                      "maximum": 9007199254740991,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "hands": {
+                      "items": {
+                        "properties": {
+                          "cards": {
+                            "items": {
+                              "maximum": 51,
+                              "minimum": 0,
+                              "type": "integer"
+                            },
+                            "maxItems": 4,
+                            "minItems": 2,
+                            "type": "array"
+                          },
+                          "seat": {
+                            "maximum": 9007199254740991,
+                            "minimum": 0,
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "cards",
+                          "seat"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "nets": {
+                      "items": {
+                        "properties": {
+                          "net": {
+                            "maximum": 9007199254740991,
+                            "minimum": -9007199254740991,
+                            "type": "integer"
+                          },
+                          "seat": {
+                            "maximum": 9007199254740991,
+                            "minimum": 0,
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "net",
+                          "seat"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "pots": {
+                      "items": {
+                        "properties": {
+                          "amount": {
+                            "maximum": 9007199254740991,
+                            "minimum": 0,
+                            "type": "integer"
+                          },
+                          "eligible": {
+                            "items": {
+                              "maximum": 9007199254740991,
+                              "minimum": 0,
+                              "type": "integer"
+                            },
+                            "type": "array"
+                          },
+                          "shares": {
+                            "items": {
+                              "items": {
+                                "maximum": 9007199254740991,
+                                "minimum": 0,
+                                "type": "integer"
+                              },
+                              "type": "array"
+                            },
+                            "maxItems": 3,
+                            "minItems": 1,
+                            "type": "array"
+                          },
+                          "winners": {
+                            "items": {
+                              "items": {
+                                "maximum": 9007199254740991,
+                                "minimum": 0,
+                                "type": "integer"
+                              },
+                              "minItems": 1,
+                              "type": "array"
+                            },
+                            "maxItems": 3,
+                            "minItems": 1,
+                            "type": "array"
+                          }
+                        },
+                        "required": [
+                          "amount",
+                          "eligible",
+                          "shares",
+                          "winners"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "refund": {
+                      "anyOf": [
+                        {
+                          "properties": {
+                            "amount": {
+                              "maximum": 9007199254740991,
+                              "minimum": 0,
+                              "type": "integer"
+                            },
+                            "seat": {
+                              "maximum": 9007199254740991,
+                              "minimum": 0,
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "amount",
+                            "seat"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "revealMs": {
+                      "maximum": 9007199254740991,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "showOrder": {
+                      "items": {
+                        "maximum": 9007199254740991,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "type": "array"
+                    },
+                    "showdown": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "completedAt",
+                    "hands",
+                    "nets",
+                    "pots",
+                    "refund",
+                    "revealMs",
+                    "showOrder",
+                    "showdown"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "seats": {
+              "items": {
+                "properties": {
+                  "actedAtBet": {
+                    "anyOf": [
+                      {
+                        "maximum": 9007199254740991,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "allIn": {
+                    "type": "boolean"
+                  },
+                  "committed": {
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "folded": {
+                    "type": "boolean"
+                  },
+                  "hole": {
+                    "items": {
+                      "maximum": 51,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "maxItems": 4,
+                    "minItems": 2,
+                    "type": "array"
+                  },
+                  "pid": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "pre": {
+                    "anyOf": [
+                      {
+                        "anyOf": [
+                          {
+                            "properties": {
+                              "atBet": {
+                                "maximum": 9007199254740991,
+                                "minimum": 0,
+                                "type": "integer"
+                              },
+                              "kind": {
+                                "enum": [
+                                  "check-fold",
+                                  "check",
+                                  "call-any"
+                                ],
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "atBet",
+                              "kind"
+                            ],
+                            "type": "object"
+                          },
+                          {
+                            "properties": {
+                              "amount": {
+                                "maximum": 9007199254740991,
+                                "minimum": 0,
+                                "type": "integer"
+                              },
+                              "atBet": {
+                                "maximum": 9007199254740991,
+                                "minimum": 0,
+                                "type": "integer"
+                              },
+                              "kind": {
+                                "const": "call",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "amount",
+                              "atBet",
+                              "kind"
+                            ],
+                            "type": "object"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "seat": {
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "shown": {
+                    "type": "boolean"
+                  },
+                  "startStack": {
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "streetBet": {
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "actedAtBet",
+                  "allIn",
+                  "committed",
+                  "folded",
+                  "hole",
+                  "pid",
+                  "pre",
+                  "seat",
+                  "shown",
+                  "startStack",
+                  "streetBet"
+                ],
+                "type": "object"
+              },
+              "minItems": 2,
+              "type": "array"
+            },
+            "smallBlind": {
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "smallBlindSeat": {
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "startedAt": {
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "street": {
+              "enum": [
+                "preflop",
+                "flop",
+                "turn",
+                "river"
+              ],
+              "type": "string"
+            },
+            "variant": {
+              "enum": [
+                "holdem",
+                "plo",
+                "triple-t",
+                "chicken"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "actor",
+            "ante",
+            "asks",
+            "bigBlind",
+            "bigBlindSeat",
+            "boards",
+            "button",
+            "currentBet",
+            "deadline",
+            "deck",
+            "discards",
+            "increment",
+            "lastAggressor",
+            "log",
+            "logDropped",
+            "nextStreetAt",
+            "no",
+            "phase",
+            "result",
+            "seats",
+            "smallBlind",
+            "smallBlindSeat",
+            "startedAt",
+            "street",
+            "variant"
+          ],
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "handNo": {
+      "maximum": 9007199254740991,
+      "minimum": 0,
+      "type": "integer"
+    },
+    "hostPid": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "lastBigBlind": {
+      "anyOf": [
+        {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "ledger": {
+      "items": {
+        "properties": {
+          "allIns": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "biggestWin": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "bought": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "buys": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "cashedOut": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "events": {
+            "items": {
+              "prefixItems": [
+                {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                {
+                  "maximum": 9007199254740991,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "maximum": 9007199254740991,
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              ],
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "hands": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "peakChips": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "pid": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "wins": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "allIns",
+          "biggestWin",
+          "bought",
+          "buys",
+          "cashedOut",
+          "events",
+          "hands",
+          "peakChips",
+          "pid",
+          "wins"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "nextHandAt": {
+      "anyOf": [
+        {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "noAsks": {
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "requests": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "at": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "pid": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount",
+          "at",
+          "pid"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "seats": {
+      "items": {
+        "anyOf": [
+          {
+            "properties": {
+              "away": {
+                "type": "boolean"
+              },
+              "leaveAfter": {
+                "type": "boolean"
+              },
+              "leaving": {
+                "type": "boolean"
+              },
+              "owesPost": {
+                "type": "boolean"
+              },
+              "pendingBuy": {
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "pid": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "removed": {
+                "type": "boolean"
+              },
+              "sitOutNext": {
+                "type": "boolean"
+              },
+              "sittingOut": {
+                "type": "boolean"
+              },
+              "stack": {
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "timeouts": {
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "away",
+              "leaveAfter",
+              "leaving",
+              "owesPost",
+              "pendingBuy",
+              "pid",
+              "removed",
+              "sitOutNext",
+              "sittingOut",
+              "stack",
+              "timeouts"
+            ],
+            "type": "object"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "type": "array"
+    },
+    "settings": {
+      "additionalProperties": false,
+      "properties": {
+        "felt": {
+          "enum": [
+            "emerald",
+            "royal-blue",
+            "burgundy",
+            "charcoal",
+            "violet",
+            "teal",
+            "tangerine",
+            "rose"
+          ],
+          "type": "string"
+        },
+        "locked": {
+          "type": "boolean"
+        },
+        "name": {
+          "maxLength": 40,
+          "type": "string"
+        },
+        "scene": {
+          "enum": [
+            "casino-classic",
+            "midnight-lounge",
+            "neon-city",
+            "beach-sunset",
+            "deep-space",
+            "log-cabin",
+            "garden-party",
+            "my-theme"
+          ],
+          "type": "string"
+        },
+        "showToFriends": {
+          "type": "boolean"
+        },
+        "throwables": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "felt",
+        "locked",
+        "name",
+        "scene",
+        "showToFriends",
+        "throwables"
+      ],
+      "type": "object"
+    },
+    "status": {
+      "enum": [
+        "open",
+        "playing",
+        "paused",
+        "closed"
+      ],
+      "type": "string"
+    },
+    "turn": {
+      "maximum": 9007199254740991,
+      "minimum": 0,
+      "type": "integer"
+    },
+    "v": {
+      "const": 3,
+      "type": "number"
+    }
+  },
+  "required": [
+    "askCooldowns",
+    "button",
+    "closing",
+    "config",
+    "configV",
+    "createdAt",
+    "hand",
+    "handNo",
+    "hostPid",
+    "lastBigBlind",
+    "ledger",
+    "nextHandAt",
+    "noAsks",
+    "requests",
+    "seats",
+    "settings",
+    "status",
+    "turn",
+    "v"
+  ],
+  "type": "object"
+}

@@ -289,6 +289,16 @@ export const migrateState = (raw: unknown): TableState | null => {
 const SHAPES = {1: TableStateV1, 2: TableStateV2, 3: TableStateV3} as const;
 export const fitsVersion = (version: keyof typeof SHAPES, raw: unknown): boolean => SHAPES[version].safeParse(raw).success;
 
+// The stored shapes themselves, by name: for the tests alone, as fitsVersion is.
+// lib/poker-night/__tests__/stored-shapes.test.ts prints each one whole and holds it to a file
+// written once, so a key, a list, a tuple or a bound that moves, either way, shows there whether or
+// not a fixture happens to hold that field at its edge. A print does not show a rule written as a
+// function (boardsAgree, partsAgree, a count of seats) or a field that takes another type and
+// converts it (z.coerce prints as the plain field): the same file holds those by bending the
+// baselines. (Asked for, not a list: the history's shapes are declared below.) Nothing reads a
+// state or a row through it.
+export const storedShapes = () => ({TableStateV1, TableStateV2, TableStateV3, SummaryV1, Summary, entry});
+
 // ── history ──
 
 // A PokerHand row carries no version, so its shape is today's, read by the live lists and widened in
