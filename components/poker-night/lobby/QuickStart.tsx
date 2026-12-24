@@ -26,8 +26,11 @@ type Props = {
     canCreate: boolean;
 };
 
-// Each other game's one-tap button.
-const QUICK_LABEL: Record<Exclude<Variant, 'holdem'>, string> = {plo: POKER_NIGHT_COPY.quickPlo, 'triple-t': POKER_NIGHT_COPY.quickTripleT};
+// Each other game's one-tap button. Every id has its words; a button is drawn only for the games
+// this deploy deals (GAME_CHOICES), so none is for chicken yet.
+const QUICK_LABEL: Record<Exclude<Variant, 'holdem'>, string> = {
+    plo: POKER_NIGHT_COPY.quickPlo, 'triple-t': POKER_NIGHT_COPY.quickTripleT, chicken: POKER_NIGHT_COPY.quickChicken,
+};
 const others = GAME_CHOICES.filter((variant): variant is Exclude<Variant, 'holdem'> => variant !== 'holdem');
 
 const QuickStart = ({hostName, canCreate}: Props) => {

@@ -45,7 +45,7 @@ export const createTable = ({hostPid, config = DEFAULT_CONFIG, settings = DEFAUL
     const room = RoomSettingsSchema.safeParse(settings);
     if (!room.success) throw new RangeError('bad room settings');
     return {
-        v: 2, status: 'open', closing: false, config: checked.config, configV: 1, settings: room.data, hostPid,
+        v: 3, status: 'open', closing: false, config: checked.config, configV: 1, settings: room.data, hostPid,
         seats: Array.from({length: checked.config.seats}, () => null), ledger: [], requests: [],
         lastBigBlind: null, button: null, handNo: 0, turn: 0, hand: null, nextHandAt: null, createdAt: at,
         noAsks: [], askCooldowns: [],

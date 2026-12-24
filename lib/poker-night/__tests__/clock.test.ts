@@ -176,6 +176,24 @@ describe('a game this deploy does not deal', () => {
         expect(s.config).toMatchObject({variant: 'holdem', boards: 1});
         expect(nextDue(s)?.kind).toBe('start');
     });
+
+    it('holds the chicken id back the same way: no host can pick it, and a table set to it deals nothing', () => {
+        const open = moves(deal(table({0: 1000, 1: 1000, 2: 1000}, {lastBigBlind: 0})), F, F);
+        // The stored shape knows the id (config.VARIANTS) and no deploy deals it yet (ENABLED), so a
+        // host's change to it is refused...
+        expect(host(open, {op: 'config', patch: {variant: 'chicken'}})).toEqual({ok: false, reason: 'bad-config'});
+        // ...and a table holding it waits between hands: nothing falls due and a deal deals nothing.
+        const held: TableState = {...open, config: {...open.config, variant: 'chicken'}};
+        expect(nextDue(held)).toBeNull();
+        const r = reduce(held, {type: 'start-hand', deck: [...FULL_DECK], draw: 0, at: held.nextHandAt!});
+        expect(r.ok && r.state.handNo).toBe(held.handNo);
+        expect(r.ok && r.state.nextHandAt).toBeNull();
+        expect(r.ok && r.state.config.variant).toBe('chicken');
+        // The host picks a game that is dealt, and the table deals on.
+        const back = ok(host(held, {op: 'config', patch: {variant: 'plo'}}));
+        expect(back.config).toMatchObject({variant: 'plo', boards: 1});
+        expect(nextDue(back)?.kind).toBe('start');
+    });
 });
 
 // Triple T's throw-away (P7): everyone throws on one clock, min(turnSeconds, 20) s; its deadline falls

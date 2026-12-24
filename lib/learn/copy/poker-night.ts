@@ -422,8 +422,8 @@ export const AVATAR_COPY = {
 // where a sentence or a screen reader says it. "Texas hold'em" always whole, so no label opens on
 // "Hold'em". What a game is, is the glossary's (texas-holdem, omaha); a picker card says only what
 // is dealt and the limit.
-const MODE_SHORT: Record<Variant, string> = {holdem: "Texas hold'em", plo: 'PLO', 'triple-t': 'Triple T'};
-const MODE_SPOKEN: Record<Variant, string> = {holdem: "Texas hold'em", plo: 'Pot-limit Omaha', 'triple-t': 'Triple T poker'};
+const MODE_SHORT: Record<Variant, string> = {holdem: "Texas hold'em", plo: 'PLO', 'triple-t': 'Triple T', chicken: 'Chicken'};
+const MODE_SPOKEN: Record<Variant, string> = {holdem: "Texas hold'em", plo: 'Pot-limit Omaha', 'triple-t': 'Triple T poker', chicken: 'Chicken'};
 
 export const MODE_COPY = {
     short: MODE_SHORT,
@@ -441,6 +441,7 @@ export const MODE_COPY = {
         holdem: 'Two cards each. No limit.',
         plo: 'Four cards each. Pot limit.',
         'triple-t': 'Three cards each, one thrown away before the betting.',
+        chicken: 'Three boards, one winner a pot. Pot limit.',
     } satisfies Record<Variant, string>,
     // Between hands, when the host picked another game: under the board. At the deal, a toast and the
     // screen reader.
@@ -469,6 +470,8 @@ export const POKER_NIGHT_COPY = {
     quickStart: 'Start a table',
     quickPlo: 'Start PLO',
     quickTripleT: 'Start Triple T',
+    // Worded with its id (config.VARIANTS); no button says it until a deploy deals the game.
+    quickChicken: 'Start Chicken',
     quickStartHint: (mode: string, smallBlind: number, bigBlind: number, chips: number, seats: number): string =>
         `${mode}, blinds ${count(smallBlind)}/${count(bigBlind)}, ${count(chips)} chips each, up to ${numberWord(seats)} seats. Everything can be changed at the table.`,
     starting: 'Setting the table…',

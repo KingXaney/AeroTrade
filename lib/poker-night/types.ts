@@ -195,7 +195,7 @@ export type HandSummary = {
 };
 
 export type TableState = {
-    v: 2;
+    v: 3;
     status: TableStatus;
     closing: boolean;
     config: GameConfig;

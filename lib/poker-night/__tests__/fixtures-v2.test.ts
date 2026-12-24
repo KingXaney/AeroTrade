@@ -1,9 +1,9 @@
-// The version 2 baselines the next state version migrates from
+// The version 2 baselines state version 3 migrates from
 // (docs/specs/2026-12-22-poker-night-chicken-and-drawmaha.md, lib/poker-night/migrate): what the
-// engine writes at state version 2, kept as JSON beside version 1's. Once the state version moves,
-// every open table's version 2 state is read through a frozen copy of version 2's shape, and a state
-// that shape refuses is closed for good — so the shape is held to what live tables really hold, not
-// to what a new engine would write. Three files:
+// engine wrote at state version 2, kept as JSON beside version 1's. The state version has moved (3),
+// so every table open across that deploy has its version 2 state read through a frozen copy of
+// version 2's shape, and a state that shape refuses is closed for good — so the shape is held here to
+// what live tables really hold, not to what a new engine would write. Three files:
 //
 // - state-v2-showdown.json: a PLO table on three boards in its results pause after a showdown —
 //   three pots, an uncalled bet handed back, each pot paid board by board to different players, and
@@ -45,14 +45,18 @@
 // more is claimed than is counted there. Known to be missing: the history row of a hand whose log
 // overflowed (`truncated`, two hundred lines of it) — that hand is kept as a state alone.
 //
-// PN_WRITE_FIXTURES=1 npx vitest run lib/poker-night/__tests__/fixtures-v2.test.ts writes them from
+// PN_WRITE_FIXTURES=1 npx vitest run lib/poker-night/__tests__/fixtures-v2.test.ts wrote them from
 // the engine at state version 2 — seeded and stacked decks and scripted moves only, no clock and no
-// Math.random, so a second run writes the same bytes. The writer refuses to run at any other version:
-// the commit that moves the state version to 3 retires it, as version 1's was, and the files are
-// never written again. This test reads them and holds every state to what it promises: version 2,
-// read back by migrateState as the very same object, every invariant kept, an example of the kind it
-// is labelled, equal after a JSON round trip, and playing on with every chip accounted for — its hand
-// to the end, a throw-away included, and at every table still open the next hand dealt and played.
+// Math.random, so a second run wrote the same bytes. The state version has moved on (3) and the
+// writer, which refuses to run at any version but 2, is retired as version 1's was: it stays below as
+// the record of how the files were made and what each was held to, and the files are never written
+// again. This test reads them, holds every file to what it promises and steps each state to today's
+// version: labelled 2, it passes version 2's frozen shape, and migrateState hands back the file with
+// its number moved to 3 and nothing else touched (migrate.v2ToV3) — every field equal, key for key in
+// the order stored. The state it hands back reads again as the same object and, through JSON, as an
+// equal one; it keeps every invariant, is an example of the kind it is labelled, and plays on with
+// every chip accounted for — its hand to the end, a throw-away included, and at every table still
+// open the next hand dealt and played.
 // "Playing on" is the clock's alone where the stored table deals by itself. Where it would not — a
 // table not started or paused, fewer than two to deal in — playOn first does what its people would
 // (the host starts or resumes it, players sit back in, the host says yes to a request waiting, a
@@ -817,11 +821,20 @@ const filesOf = (b: Baselines): Record<string, string> => ({
 
 // ── reading them back ──
 
-// A stored state as the room reads it: version 2, and migrateState hands back the very object.
+// A stored state as the room reads it today. The file holds version 2: migrateState checks it against
+// version 2's frozen shape and steps it, and hands back the file with its number moved and nothing
+// else touched — every field equal, key for key in the order stored — a version 3 state, which read
+// again is the very object. The step writes nothing into what it was handed.
 const stored = (raw: Record<string, unknown>, what: string): TableState => {
     expect(raw.v, what).toBe(2);
+    const before = JSON.stringify(raw);
     const s = migrateState(raw);
-    expect(s, what).toBe(raw);
+    expect(s, what).not.toBeNull();
+    expect(s, what).not.toBe(raw);
+    expect(s, what).toStrictEqual({...raw, v: 3});
+    expect(JSON.stringify(s), what).toBe(JSON.stringify({...raw, v: 3}));
+    expect(JSON.stringify(raw), what).toBe(before);
+    expect(migrateState(s), what).toBe(s);
     return s!;
 };
 

@@ -311,8 +311,8 @@ describe('the games', () => {
     });
 
     it('reads as the table prints it', () => {
-        expect(MODE_COPY.short).toEqual({holdem: "Texas hold'em", plo: 'PLO', 'triple-t': 'Triple T'});
-        expect(MODE_COPY.spoken).toEqual({holdem: "Texas hold'em", plo: 'Pot-limit Omaha', 'triple-t': 'Triple T poker'});
+        expect(MODE_COPY.short).toEqual({holdem: "Texas hold'em", plo: 'PLO', 'triple-t': 'Triple T', chicken: 'Chicken'});
+        expect(MODE_COPY.spoken).toEqual({holdem: "Texas hold'em", plo: 'Pot-limit Omaha', 'triple-t': 'Triple T poker', chicken: 'Chicken'});
         expect(MODE_COPY.label('plo', 1)).toBe('PLO');
         expect(MODE_COPY.label('plo', 2)).toBe('PLO · 2 boards');
         expect(MODE_COPY.spokenLabel('plo', 3)).toBe('Pot-limit Omaha, 3 boards');
@@ -326,7 +326,10 @@ describe('the games', () => {
         // The names are the glossary's.
         expect(MODE_COPY.spoken.holdem).toBe(GLOSSARY['texas-holdem'].term);
         expect(MODE_COPY.spoken.plo).toBe(GLOSSARY.omaha.term);
-        expect(MODE_COPY.pick).toEqual({holdem: 'Two cards each. No limit.', plo: 'Four cards each. Pot limit.', 'triple-t': 'Three cards each, one thrown away before the betting.'});
+        expect(MODE_COPY.pick).toEqual({
+            holdem: 'Two cards each. No limit.', plo: 'Four cards each. Pot limit.', 'triple-t': 'Three cards each, one thrown away before the betting.',
+            chicken: 'Three boards, one winner a pot. Pot limit.',
+        });
     });
 });
 
@@ -359,6 +362,8 @@ describe('the lobby and the game card', () => {
         expect(POKER_NIGHT_COPY.title).toBe('Poker night');
         expect(POKER_NIGHT_COPY.subtitle).toBe("Texas hold'em, PLO and Triple T with friends: start a table, share the link, and play for chips.");
         expect([POKER_NIGHT_COPY.quickPlo, POKER_NIGHT_COPY.quickTripleT]).toEqual(['Start PLO', 'Start Triple T']);
+        // Worded before any lobby offers it: the id is stored (config.VARIANTS), not yet dealt (ENABLED).
+        expect(POKER_NIGHT_COPY.quickChicken).toBe('Start Chicken');
         expect(POKER_NIGHT_COPY.note).toBe('Play chips only. No cash value, and nothing is paid out.');
         expect(POKER_NIGHT_COPY.quickStart).toBe('Start a table');
         expect(POKER_NIGHT_COPY.quickStartHint(MODE_COPY.short.holdem, 10, 20, 2000, 8)).toBe(hint);

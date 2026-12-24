@@ -13,10 +13,11 @@
 //   paused tables.
 //
 // PN_WRITE_FIXTURES=1 npx vitest run lib/poker-night/__tests__/fixtures-v1.test.ts wrote them from the
-// version 1 engine; the state version has moved on (2), so they are never written again. This test
-// reads the files, holds them to what they promise, and steps every one to version 2
-// (migrate.v1ToV2): each comes out valid, keeps its invariants and plays on — its hand to the end,
-// and the next one dealt and played — with every chip accounted for.
+// version 1 engine; the state version has moved on (to 2, and since to 3), so they are never written
+// again. This test reads the files, holds them to what they promise, and steps every one the whole
+// way to today's version (migrate.v1ToV2, then v2ToV3, which moves the number alone): each comes out
+// valid, keeps its invariants and plays on — its hand to the end, and the next one dealt and played —
+// with every chip accounted for.
 
 import {readFileSync, writeFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
@@ -27,7 +28,7 @@ import {STATE_VERSION} from '@/lib/poker-night/config';
 import {FULL_DECK, shuffleWith} from '@/lib/poker-night/deck';
 import {createTable, forceClose, reduce} from '@/lib/poker-night/engine';
 import {conservation} from '@/lib/poker-night/ledger';
-import {migrateState, migrateSummary} from '@/lib/poker-night/migrate';
+import {migrateState, migrateSummary, v1ToV2} from '@/lib/poker-night/migrate';
 import {eligibleSeats, isLive} from '@/lib/poker-night/seats';
 import type {HandSummary, TableState} from '@/lib/poker-night/types';
 import {readShown} from '@/lib/poker-night/variants';
@@ -182,7 +183,8 @@ describe('the version 1 baselines', () => {
         expect(raw.v).toBe(1);
         const s = migrateState(structuredClone(raw));
         expect(s).not.toBeNull();
-        expect(STATE_VERSION).toBe(2);
+        expect(STATE_VERSION).toBe(3);
+        expect(s!.v).toBe(3);
         checkInvariants(s!);
         const result = s!.hand!.result!;
         expect(s!.hand!.phase).toBe('complete');
@@ -234,10 +236,12 @@ describe('the version 1 baselines', () => {
             expect(raw.v, kind).toBe(1);
             const s = migrateState(structuredClone(raw));
             expect(s, kind).not.toBeNull();
-            expect(s!.v, kind).toBe(2);
+            expect(s!.v, kind).toBe(3);
+            // What the step to version 2 made of it, under the number the step from there moves.
+            expect(s, kind).toEqual({...v1ToV2(structuredClone(raw) as never), v: 3});
             checkInvariants(s!);
             expect(kindsOf(s!), kind).toContain(kind);
-            // Version 2 throughout: read again it is the same object, through JSON an equal one.
+            // Version 3 throughout: read again it is the same object, through JSON an equal one.
             expect(migrateState(s), kind).toBe(s);
             expect(migrateState(JSON.parse(JSON.stringify(s))), kind).toEqual(s);
             const on = playOn(s!, i + 1);

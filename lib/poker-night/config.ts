@@ -8,8 +8,10 @@ import type {GameConfig, RoomSettings, Variant} from '@/lib/poker-night/types';
 // A stored state field never changes meaning without bumping this and adding a migration
 // (lib/poker-night/migrate.ts). Version 2 landed at once every stored field the modes (PLO, Triple
 // T), leaving after a hand, the host-approved buys and the asks to see a hand need, so the phases
-// after it only switch behaviour on.
-export const STATE_VERSION = 2;
+// after it only switch behaviour on. Version 3 is the same fields: it adds the chicken id to the
+// games a state may name, and a pot's parts are read by their kind from it on
+// (docs/specs/2026-12-22-poker-night-chicken-and-drawmaha.md, "Versions").
+export const STATE_VERSION = 3;
 
 // Index orders the stored log, ledger and ask tuples rely on: append only, never reorder.
 export const STREETS = ['preflop', 'flop', 'turn', 'river'] as const;
@@ -20,15 +22,18 @@ export const ENTRY_FLAGS = {allIn: 1, timeout: 2, auto: 4} as const;
 // one who asked, shown to everyone, a no, or left unanswered (taken as a no).
 export const ASK_ANSWERS = ['waiting', 'shown', 'everyone', 'no', 'expired'] as const;
 
-// The games. A hand deals HOLE_CARDS of its variant and plays PLAYING_CARDS (Triple T throws one
-// away before the betting); only PLO may run more than one board.
-export const VARIANTS = ['holdem', 'plo', 'triple-t'] as const;
-export const HOLE_CARDS = {holdem: 2, plo: 4, 'triple-t': 3} as const;
-export const PLAYING_CARDS = {holdem: 2, plo: 4, 'triple-t': 2} as const;
+// The games a stored state may name. A hand deals HOLE_CARDS of its variant and plays PLAYING_CARDS
+// (Triple T throws one away before the betting); only PLO may run more than one board. The last id,
+// chicken (the game shown as "Chicken": four cards each), is one a state may name from version 3
+// and no deploy deals yet: it stays out of ENABLED until its rules are written, and so far only
+// these two tables know it.
+export const VARIANTS = ['holdem', 'plo', 'triple-t', 'chicken'] as const;
+export const HOLE_CARDS = {holdem: 2, plo: 4, 'triple-t': 3, chicken: 4} as const;
+export const PLAYING_CARDS = {holdem: 2, plo: 4, 'triple-t': 2, chicken: 4} as const;
 
-// What this deploy deals: Texas hold'em, PLO on one to three boards, and Triple T. The stored shape
-// accepts every variant and board count (lib/poker-night/migrate), so a rollback never closes a live
-// table; only the input paths (checkConfig) and the deal (dealable) are held to this.
+// What this deploy deals: Texas hold'em, PLO on one to three boards, and Triple T — not chicken. The
+// stored shape accepts every variant and board count (lib/poker-night/migrate), so a rollback never
+// closes a live table; only the input paths (checkConfig) and the deal (dealable) are held to this.
 export const ENABLED: {readonly variants: readonly Variant[]; readonly boards: number} = Object.freeze({
     variants: Object.freeze(['holdem', 'plo', 'triple-t'] as Variant[]),
     boards: 3,
@@ -109,8 +114,9 @@ export const KEEP = {APPLIED: 36, LEDGER_EVENTS: 12, LOG_SUMMARY: 200, LOG_TAIL:
 
 const whole = (min: number, max: number) => z.number().int().min(min).max(max);
 
-// A config's fields, bare: input.ts and migrate.ts build their own objects from it (zod cannot
-// .omit() a refined schema), and each refines with refineConfig.
+// A config's fields, bare: input.ts builds its own object from it (zod cannot .omit() a refined
+// schema). The live schema below refines with refineConfig; lib/poker-night/migrate keeps the fields
+// and the rules of the versions before the live one as literals of its own, and reads neither.
 export const GAME_CONFIG_SHAPE = {
     seats: whole(TABLE_LIMITS.seats.min, TABLE_LIMITS.seats.max),
     smallBlind: whole(TABLE_LIMITS.smallBlind.min, TABLE_LIMITS.bigBlind.max),
@@ -127,21 +133,18 @@ export const GAME_CONFIG_SHAPE = {
     boards: z.union([z.literal(1), z.literal(2), z.literal(3)]),
 };
 
-type ConfigFields = Omit<GameConfig, 'variant' | 'boards' | 'rebuys'> & {rebuys: string} & Partial<Pick<GameConfig, 'variant' | 'boards'>>;
-
-// The rules across fields. A v1 config has no variant or boards, so those are checked only when
-// present.
-export const refineConfig = (c: ConfigFields, ctx: z.RefinementCtx): void => {
+// The rules across fields, the game's two among them: the board count, and the cards a deal takes.
+// A config always names its game here. The versions before the live one — version 1's had none —
+// are checked by rules of their own (lib/poker-night/migrate), not by these.
+export const refineConfig = (c: GameConfig, ctx: z.RefinementCtx): void => {
     const issue = (path: keyof GameConfig, message: string) => ctx.addIssue({code: 'custom', path: [path], message});
     if (c.bigBlind < c.smallBlind) issue('bigBlind', 'below-small-blind');
     if (c.ante > c.bigBlind) issue('ante', 'above-big-blind');
     if (c.buyInMin < c.bigBlind) issue('buyInMin', 'below-big-blind');
     if (c.buyInMax < c.buyInMin) issue('buyInMax', 'below-buy-in-min');
     if (c.buyInMax > Math.min(TABLE_LIMITS.buyIn.bigBlinds * c.bigBlind, TABLE_LIMITS.buyIn.max)) issue('buyInMax', 'above-cap');
-    if (c.variant !== undefined && c.boards !== undefined) {
-        if (c.boards > 1 && c.variant !== 'plo') issue('boards', 'plo-only');
-        if (cardsNeeded({variant: c.variant, boards: c.boards, seats: c.seats}) > 52) issue('seats', 'too-many-cards');
-    }
+    if (c.boards > 1 && c.variant !== 'plo') issue('boards', 'plo-only');
+    if (cardsNeeded(c) > 52) issue('seats', 'too-many-cards');
 };
 
 // What a stored config may hold: every variant and board count, whatever ENABLED says.
@@ -162,8 +165,8 @@ export type Enabled = typeof ENABLED;
 
 // Whether this deploy deals the config's game (ENABLED): a table set to one it does not wait
 // between hands, its config intact, until the host picks one it does (engine.reschedule). Every game
-// is open here today; the gate stays for the deploy that adds one (and a rollback past it), and the
-// tests hand it a narrower list.
+// but chicken is open here today; the gate is what holds that id back until a deploy deals it (and
+// holds through a rollback past one), and the tests hand it a narrower list.
 export const dealable = (c: Pick<GameConfig, 'variant' | 'boards'>, enabled: Enabled = ENABLED): boolean =>
     enabled.variants.includes(c.variant) && c.boards <= enabled.boards;
 

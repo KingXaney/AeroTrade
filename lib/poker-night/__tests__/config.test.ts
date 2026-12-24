@@ -1,12 +1,14 @@
 // The config's rules as version 2 sets them: every game and board count the stored shape takes,
 // what this deploy deals (ENABLED: Texas hold'em, PLO on one to three boards and Triple T — the input paths' gate alone),
 // more than one board for PLO only, every deal within one deck, a change back to a one-board game
-// that names no board count, the reveal's length, and the rebuy policy's two values.
+// that names no board count, the reveal's length, and the rebuy policy's two values. And the id held
+// back: chicken is in the list of games a stored config may name, and out of what is open, so no
+// input path takes it and nothing deals it.
 
 import {describe, expect, it} from 'vitest';
 import {
     cardsNeeded, checkConfig, dealable, DEFAULT_CONFIG, discardMs, DISCARD_MAX_SECONDS, ENABLED, GameConfigSchema, HOLE_CARDS, mergeConfig,
-    REBUY_POLICIES, revealMs, TABLE_LIMITS, VARIANTS,
+    PLAYING_CARDS, REBUY_POLICIES, revealMs, STATE_VERSION, TABLE_LIMITS, VARIANTS,
 } from '@/lib/poker-night/config';
 import type {GameConfig} from '@/lib/poker-night/types';
 
@@ -57,6 +59,21 @@ describe('the games a config names', () => {
         expect(dealable(plo)).toBe(true);
         expect(checkConfig(plo)).toEqual({ok: true, config: plo});
         expect(checkConfig(DEFAULT_CONFIG)).toEqual({ok: true, config: DEFAULT_CONFIG});
+    });
+
+    it('stores the chicken id and opens none of it: a config may name it, no input path takes it and nothing deals it', () => {
+        expect(STATE_VERSION).toBe(3);
+        expect(VARIANTS).toEqual(['holdem', 'plo', 'triple-t', 'chicken']);
+        expect([HOLE_CARDS.chicken, PLAYING_CARDS.chicken]).toEqual([4, 4]);
+        const chicken: GameConfig = {...DEFAULT_CONFIG, variant: 'chicken'};
+        // The stored shape takes the id...
+        expect(GameConfigSchema.safeParse(chicken).success).toBe(true);
+        // ...and it is not among the games open here: asked for, it is turned down like any game
+        // not open, from the defaults or as a host's change, and a table holding it deals nothing.
+        expect(ENABLED.variants).not.toContain('chicken');
+        expect(issues(chicken)).toEqual(['variant not-open']);
+        expect(issues(mergeConfig({...DEFAULT_CONFIG, variant: 'plo', boards: 3}, {variant: 'chicken'}))).toEqual(['variant not-open']);
+        expect(dealable(chicken)).toBe(false);
     });
 
     it('keeps more than one board for PLO, in the stored shape too', () => {
