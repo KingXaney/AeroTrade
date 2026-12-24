@@ -14,15 +14,17 @@ Contracts of this feature that a map cannot show: a part of `AGENTS.md`, kept in
 own so it loads only beside the files its `paths:` name. A `### name` in the text is that
 feature's file in this folder; Shared, owner and the numbered invariants are in `AGENTS.md`;
 the map is `docs/MAP.md`.
-Part 3 of 3: the rest is `.claude/rules/poker-night.md` and `.claude/rules/poker-night-table.md`.
+Part 3 of 4: the rest is `.claude/rules/poker-night.md`, `.claude/rules/poker-night-table.md` and
+`.claude/rules/poker-night-games.md`.
 
 - The Hands guide: `lib/poker-night/hands-guide` (pure) holds the ten rankings strongest first, each
   a five-card example with the cards that make it (`RANKING_EXAMPLES`), the kicker pair
   (`KICKER_EXAMPLE`) and the games (`GUIDE_GAMES`: Texas hold'em, PLO and Triple T, each with its
-  glossary entry, the limit's entry when it is not no limit (PLO's `pot-limit`) and its anchor;
+  glossary entry, the limit's entry when it is not no limit (PLO's `pot-limit`, read off the game's
+  row of the rules table) and its anchor;
   `guideGames` puts the table's own first among them — `guideGameOf` of `variants.modeOf` at the
   table — after the rankings and ties in the drawer, which a player opens mid-game for the rankings;
-  PLO's section draws `PLO_EXAMPLE`, one hand on one board, the five that play lifted).
+  PLO's section draws its row's `example`, `PLO_EXAMPLE`, one hand on one board, the five that play lifted).
   `hands-guide.test` holds every example to the evaluator. `components/poker-night/HandsGuide` draws it with no hooks, so the lobby's Hands
   tab renders it on the server and `components/poker-night/HandsDrawer` at the table (the menu's
   Hands, the H key, any viewer). A game's anchor takes its scroll margin from the caller

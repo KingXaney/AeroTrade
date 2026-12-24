@@ -18,7 +18,8 @@ Contracts of this feature that a map cannot show: a part of `AGENTS.md`, kept in
 own so it loads only beside the files its `paths:` name. A `### name` in the text is that
 feature's file in this folder; Shared, owner and the numbered invariants are in `AGENTS.md`;
 the map is `docs/MAP.md`.
-Part 1 of 3: the rest is `.claude/rules/poker-night-table.md` and `.claude/rules/poker-night-extras.md`.
+Part 1 of 4: the rest is `.claude/rules/poker-night-table.md`, `.claude/rules/poker-night-extras.md` and
+`.claude/rules/poker-night-games.md`.
 
 - A Texas hold'em table friends share by link, a feature apart from poker (the solver); it reuses
   `lib/poker/cards` and `lib/poker/evaluator` and changes neither. So far it is the pure engine and
@@ -36,7 +37,9 @@ Part 1 of 3: the rest is `.claude/rules/poker-night-table.md` and `.claude/rules
   deploy does not deal waits between hands, its config intact), never the stored shape;
   `lib/poker-night/variants` (pure) is each game's evaluation (`handValue`, `bestHand`, Omaha's
   `hand-name.bestOmaha`), `readShown` (a shown hand read on every board, client and server alike),
-  `limitOf`, `autoDiscard`; a hand keeps its own `variant`, one five-card run per board in `deck`
+  `limitOf`, `autoDiscard` — what a game is (its cards, hand rule, limit, boards, step) is its row
+  of the rules table, `lib/poker-night/games.GAMES`, the one place a game's id is tested (part 4,
+  `.claude/rules/poker-night-games.md`); a hand keeps its own `variant`, one five-card run per board in `deck`
   and what is out of each in `boards`, and a pot pays board by board (`winners`/`shares` are
   `number[][]`, split by `pots.splitBoards`, the odd chips to the first boards).
 - PLO (P5, one board): four cards each (`config.HOLE_CARDS`), a hand exactly two of them with exactly

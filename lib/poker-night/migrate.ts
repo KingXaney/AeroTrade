@@ -100,11 +100,13 @@ const partsAgree = (p: {winners: readonly (readonly unknown[])[]; shares: readon
 // ── versions 1 and 2, frozen: what live tables held before version 3 ──
 
 // What a version 2 state could say, written out here and read from nowhere else: its streets, its
-// three games and the cards each deals, its looks. Version 1 had the same streets and looks, no game
-// (a hand was Texas hold'em's two cards on one board) and a third rebuy policy.
+// three games with the cards each deals and the most boards each ran, its looks. Version 1 had the
+// same streets and looks, no game (a hand was Texas hold'em's two cards on one board) and a third
+// rebuy policy.
 const STREETS_V2 = ['preflop', 'flop', 'turn', 'river'] as const;
 const GAMES_V2 = ['holdem', 'plo', 'triple-t'] as const;
 const HOLE_CARDS_V2 = {holdem: 2, plo: 4, 'triple-t': 3} as const;
+const MOST_BOARDS_V2 = {holdem: 1, plo: 3, 'triple-t': 1} as const;
 const SCENES_V2 = ['casino-classic', 'midnight-lounge', 'neon-city', 'beach-sunset', 'deep-space', 'log-cabin', 'garden-party', 'my-theme'] as const;
 const FELTS_V2 = ['emerald', 'royal-blue', 'burgundy', 'charcoal', 'violet', 'teal', 'tangerine', 'rose'] as const;
 // An ask's answer is an index into the five version 2 had: waiting, shown, everyone, no, expired.
@@ -154,7 +156,7 @@ const TableStateV1 = z.object({
 // to four cards; one to three runs and boards; a pot paid in one to three parts; the throw-away.
 const configV2 = z.strictObject({
     ...configFieldsV2, rebuys: z.enum(['off', 'approve']), variant: z.enum(GAMES_V2), boards: z.union([z.literal(1), z.literal(2), z.literal(3)]),
-}).refine(chipRulesV2).refine((c) => (c.boards === 1 || c.variant === 'plo') && HOLE_CARDS_V2[c.variant] * c.seats + 5 * c.boards <= 52);
+}).refine(chipRulesV2).refine((c) => c.boards <= MOST_BOARDS_V2[c.variant] && HOLE_CARDS_V2[c.variant] * c.seats + 5 * c.boards <= 52);
 const holeV2 = z.array(card).min(2).max(4);
 const settledPotV2 = z.object({amount: nat, eligible: z.array(nat), winners: z.array(z.array(nat).min(1)).min(1).max(3), shares: z.array(z.array(nat)).min(1).max(3)})
     .refine(partsAgree);

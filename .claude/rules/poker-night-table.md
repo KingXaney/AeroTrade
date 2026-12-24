@@ -14,7 +14,8 @@ Contracts of this feature that a map cannot show: a part of `AGENTS.md`, kept in
 own so it loads only beside the files its `paths:` name. A `### name` in the text is that
 feature's file in this folder; Shared, owner and the numbered invariants are in `AGENTS.md`;
 the map is `docs/MAP.md`.
-Part 2 of 3: the rest is `.claude/rules/poker-night.md` and `.claude/rules/poker-night-extras.md`.
+Part 2 of 4: the rest is `.claude/rules/poker-night.md`, `.claude/rules/poker-night-extras.md` and
+`.claude/rules/poker-night-games.md`.
 
 - The table, `/play/CODE` (`app/(play)/play/[code]`, a route group with none of the app's shell):
   its layout settles the address before anything streams — a 307 to the canonical code, a real 404
@@ -112,7 +113,9 @@ Part 2 of 3: the rest is `.claude/rules/poker-night.md` and `.claude/rules/poker
   band, `INDEX_BAND`, in sight), each board's numeral at its left where there is room and it
   costs the cards no more than 8 % (`BOARD_LABEL`, held to the stylesheet; `LABELS_SHARE`) — on the felt and clear of every plate, bet line and
   button, and of every hand of four that may turn up unless that alone deals the cards under 18 px
-  (`board.handsClear`); a second layout sending the bet lines along the rails is kept when it deals
+  (`board.handsClear`; the four is `StageOptions.handSize`, the cards the game holds, which
+  `TableScreen` names and the stage never reads off the count of boards); a second layout sending
+  the bet lines along the rails is kept when it deals
   them larger; where the middle deals them under 18 px, anywhere across the felt that deals them
   larger (`board.x`, the felt's free half). The stage knows the seats nobody sits in
   (`StageOptions.open`, TableScreen's empty seats but a gone player's ghost): a ring alone, no plate,

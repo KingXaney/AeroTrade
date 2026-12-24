@@ -2,7 +2,9 @@
 // cards from exactly two hole cards and exactly three board cards, its named traps (a four-flush
 // board, quads and a straight on the board), a shown hand read on every board equal to the value
 // the engine picks winners with, the betting limit of each game, a board that plays never in PLO,
-// and Triple T's throw-away by its rule over every three-card hand.
+// and Triple T's throw-away by its rule over every three-card hand. Each of them reads the rules
+// table (lib/poker-night/games) for the property it depends on, and is held here to the tests' own
+// table: chicken, the id held back, bets pot limit, makes a hand as PLO does and runs three boards.
 
 import {describe, expect, it} from 'vitest';
 import {rankOf, type Card} from '@/lib/poker/cards';
@@ -11,6 +13,7 @@ import {bestOmaha, describeHand} from '@/lib/poker-night/hand-name';
 import {autoDiscard, bestHand, handValue, limitOf, modeChanged, modeOf, nextModeOf, playsBoardFor, readShown} from '@/lib/poker-night/variants';
 import {mulberry32} from '@/lib/random';
 import {cards} from './fixtures';
+import {OWN_BOARDS, OWN_GAMES, OWN_IDS} from './own-games';
 
 // Every five of exactly two hole cards and exactly three board cards, the highest value.
 const bruteOmaha = (hole: readonly Card[], board: readonly Card[]): number => {
@@ -94,6 +97,52 @@ describe('a shown hand, read', () => {
         expect(modeOf({variant: 'holdem', boards: [[]]}, {variant: 'plo', boards: 2})).toEqual({variant: 'holdem', boards: 1});
         // More than one board is PLO's alone, whatever a config holds.
         expect(nextModeOf({variant: 'holdem', boards: 2})).toEqual({variant: 'holdem', boards: 1});
+    });
+
+    it('reads every game off the rules table: its limit, how its hand is made, the cards a shown hand reads with, the boards it deals next', () => {
+        const hole = cards('AhAc7s3d');
+        const board = cards('Kh9h6h2hJc');
+        const royal = cards('AsKsQsJsTs');
+        for (const id of OWN_IDS) {
+            const own = OWN_GAMES[id];
+            expect(limitOf(id), id).toBe(own.limit);
+            // Two-and-three: Omaha's value and its five, and the board never plays alone. Any five:
+            // the strongest five of the cards held and the board together.
+            const held = hole.slice(0, own.held);
+            const omaha = own.handRule === 'two-and-three';
+            expect(handValue(id, held, board), id).toBe(omaha ? bruteOmaha(held, board) : evaluateCards([...board, ...held]));
+            expect(bestHand(id, held, board).value, id).toBe(handValue(id, held, board));
+            expect(playsBoardFor(id, royal, evaluateCards(royal)), id).toBe(!omaha);
+            // A shown hand reads only with the cards its game holds at the end.
+            expect(readShown(id, [board], {seat: 0, cards: held}).reads, id).toHaveLength(1);
+            expect(readShown(id, [board], {seat: 0, cards: hole.slice(0, own.held === 2 ? 3 : 2)}).reads, id).toEqual([]);
+            expect(([1, 2, 3] as const).map((boards) => nextModeOf({variant: id, boards})), id)
+                .toEqual(OWN_BOARDS[id].map((boards) => ({variant: id, boards})));
+        }
+    });
+
+    it('plays chicken by its row: pot limit, exactly two of its four cards with exactly three of one board, three boards from the next hand', () => {
+        expect(limitOf('chicken')).toBe('pot-limit');
+        // One heart in hand on four hearts makes no flush: a pair of aces, as in PLO.
+        const hole = cards('AhAc7s3d');
+        const board = cards('Kh9h6h2hJc');
+        expect(describeHand(handValue('chicken', hole, board)).category).toBe(1);
+        expect(handValue('chicken', hole, board)).toBe(bruteOmaha(hole, board));
+        expect(bestHand('chicken', hole, board)).toEqual(bestOmaha(hole, board));
+        const random = mulberry32(13);
+        for (let k = 0; k < 2000; k++) {
+            const cs = deal(random, 4 + 3 + (k % 3));
+            expect(handValue('chicken', cs.slice(0, 4), cs.slice(4))).toBe(bruteOmaha(cs.slice(0, 4), cs.slice(4)));
+        }
+        // Three boards, whatever count a config holds or a host left behind.
+        expect(nextModeOf({variant: 'chicken', boards: 1})).toEqual({variant: 'chicken', boards: 3});
+        expect(nextModeOf({variant: 'chicken', boards: 3})).toEqual({variant: 'chicken', boards: 3});
+        expect(modeOf(null, {variant: 'chicken', boards: 2})).toEqual({variant: 'chicken', boards: 3});
+        // PLO keeps the count picked for it.
+        expect(nextModeOf({variant: 'plo', boards: 2})).toEqual({variant: 'plo', boards: 2});
+        const done = {variant: 'plo' as const, boards: [[], [], []], phase: 'complete'};
+        expect(modeChanged(done, {variant: 'chicken', boards: 3})).toBe(true);
+        expect(modeChanged({...done, variant: 'chicken' as const}, {variant: 'chicken', boards: 1})).toBe(false);
     });
 
     it('says the next deal changes the game only between hands, when the host picked another', () => {

@@ -20,6 +20,7 @@ import type {FeltId, SceneId} from "@/lib/poker-night/types";
 import {compactChips} from "@/lib/poker-night/chips";
 import {CODE_LENGTH} from "@/lib/poker-night/code";
 import {ASKS, DISCARD_MAX_SECONDS, KEEP, TABLE_LIMITS} from "@/lib/poker-night/config";
+import {offersBoards} from "@/lib/poker-night/games";
 import type {HandDescription} from "@/lib/poker-night/hand-name";
 import type {PokerNightErrorCode} from "@/lib/poker-night/http";
 import {LIMITS} from "@/lib/poker-night/limits";
@@ -428,9 +429,13 @@ const MODE_SPOKEN: Record<Variant, string> = {holdem: "Texas hold'em", plo: 'Pot
 export const MODE_COPY = {
     short: MODE_SHORT,
     spoken: MODE_SPOKEN,
-    // With its boards when there is more than one: "PLO · 2 boards", "Pot-limit Omaha, 2 boards".
-    label: (variant: Variant, boards: number): string => (boards > 1 ? `${MODE_SHORT[variant]} · ${count(boards)} boards` : MODE_SHORT[variant]),
-    spokenLabel: (variant: Variant, boards: number): string => (boards > 1 ? `${MODE_SPOKEN[variant]}, ${count(boards)} boards` : MODE_SPOKEN[variant]),
+    // With its boards when there is more than one, for a game that offers a choice of boards (the
+    // rules table's, lib/poker-night/games.offersBoards): "PLO · 2 boards", "Pot-limit Omaha, 2
+    // boards". A game that always runs the same count is its name alone, whatever that count is.
+    label: (variant: Variant, boards: number): string =>
+        (boards > 1 && offersBoards(variant) ? `${MODE_SHORT[variant]} · ${count(boards)} boards` : MODE_SHORT[variant]),
+    spokenLabel: (variant: Variant, boards: number): string =>
+        (boards > 1 && offersBoards(variant) ? `${MODE_SPOKEN[variant]}, ${count(boards)} boards` : MODE_SPOKEN[variant]),
     // The picker (the lobby's form, the host drawer): its group's name and each card's line; under
     // PLO, the board count (one to three), each choice's accessible name and the hint under them.
     gameLabel: 'Game',

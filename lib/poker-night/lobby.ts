@@ -24,6 +24,7 @@ import {HOST_COPY, LOBBY_COPY, MODE_COPY, POKER_NIGHT_COPY} from '@/lib/learn/co
 import {avatarForUser, encodeAvatar, isAvatar} from '@/lib/poker-night/avatar';
 import {DEFAULT_CONFIG, ENABLED, TABLE_LIMITS, TIMING, VARIANTS, type ConfigIssue} from '@/lib/poker-night/config';
 import type {Env} from '@/lib/poker-night/env';
+import {boardsFor} from '@/lib/poker-night/games';
 import {LIMITS} from '@/lib/poker-night/limits';
 import {tablePath} from '@/lib/poker-night/links';
 import {resolveTableLook, type TableLook} from '@/lib/poker-night/looks';
@@ -401,11 +402,12 @@ export const DEFAULT_FORM: Readonly<TableForm> = Object.freeze({
 });
 
 // The games the form and the host drawer offer: those this deploy deals (config.ENABLED), Texas
-// hold'em first; and the board counts a game may run (more than one for PLO alone, as far as ENABLED
-// opens them).
+// hold'em first; and the board counts a game may run — the ones the board rule keeps as they are
+// (games.boardsFor: one for a one-board game, one to three in PLO), as far as ENABLED opens them. A
+// game with one count offers no choice, and BoardsChoice draws nothing for it.
 export const GAME_CHOICES: readonly Variant[] = VARIANTS.filter((variant) => ENABLED.variants.includes(variant));
 export const boardChoices = (variant: Variant): BoardCount[] =>
-    ([1, 2, 3] as const).filter((boards) => boards === 1 || (variant === 'plo' && boards <= ENABLED.boards));
+    ([1, 2, 3] as const).filter((boards) => boardsFor(variant, boards) === boards && boards <= ENABLED.boards);
 
 const blindsAt = (index: number): readonly [number, number] => BLIND_PRESETS[index] ?? BLIND_PRESETS[DEFAULT_FORM.blinds];
 
@@ -422,14 +424,15 @@ export const chipsFor = (form: Pick<TableForm, 'blinds' | 'chips'>): number => {
 };
 
 // The config the form asks for: the blinds, starting chips as both ends of the range (the host can
-// widen it at the table), the seats, the rebuy policy, the turn timer and the game — one board unless
-// it is PLO.
+// widen it at the table), the seats, the rebuy policy, the turn timer and the game — on the boards
+// the form holds where the game runs that many, else on the nearest count it does (games.boardsFor):
+// a count left over from another game is never what is sent.
 export const configFromForm = (form: TableForm): Partial<GameConfig> => {
     const [smallBlind, bigBlind] = blindsAt(form.blinds);
     const chips = chipsFor(form);
     return {
         seats: form.seats, smallBlind, bigBlind, buyInMin: chips, buyInMax: chips, rebuys: form.rebuys, turnSeconds: form.turnSeconds,
-        variant: form.variant, boards: form.variant === 'plo' ? form.boards : 1,
+        variant: form.variant, boards: boardsFor(form.variant, form.boards),
     };
 };
 

@@ -871,7 +871,7 @@ describe("the winner's banner", () => {
         const chrome = 2 * (BANNER.compact.pad.x + BANNER.border);
         const w = (text: string) => textWidth(text, BANNER.compact.px, true);
         for (const box of [{w: 363, h: 420}, {w: 308, h: 340}, {w: 562, h: 294}, {w: 442, h: 279}, {w: 364, h: 224}, {w: 378, h: 617}]) for (const n of SEAT_COUNTS) for (const boards of [2, 3]) {
-            const s = stageLayout(box, n, 0, boards);
+            const s = stageLayout(box, n, 0, boards, {handSize: 4});
             const shown = s.seats.filter((p) => p.seat !== 0).map((p) => p.seat);
             for (const name of ['Hana', 'Dinosaur Q.']) for (const amount of [27, 123_456]) {
                 const text: BannerText = {
@@ -897,7 +897,7 @@ describe("the winner's banner", () => {
         }
         // The finding's phones: a 375 × 667 and a 320 × 568, three boards, every board won by another.
         for (const box of [{w: 363, h: 420}, {w: 308, h: 340}]) {
-            const s = stageLayout(box, 8, 0, 3);
+            const s = stageLayout(box, 8, 0, 3, {handSize: 4});
             const text: BannerText = {
                 winners: ['Hana', 'Amy', 'Bo'].map((name, k) => ({head: TABLE_COPY.bannerBoard(k, name, 27), short: {lead: TABLE_COPY.bannerShortBoard(k), name: TABLE_COPY.bannerShortNames([name]), tail: ''}, hand: flush})),
                 note: TABLE_COPY.nextHandIn(9),
@@ -1048,7 +1048,7 @@ const boardRects = (s: Stage): {name: string; r: Rect}[] => s.boards.flatMap((b)
 describe('two and three boards', () => {
     it('keeps every board, numeral, plate, bet line, button and the pot inside the box and apart, the boards on the felt, for every table and viewer', () => {
         for (const box of BOARD_BOXES) for (const n of SEAT_COUNTS) for (const mine of [null, 0, n - 1]) for (const boards of [2, 3]) {
-            const s = stageLayout(box, n, mine, boards);
+            const s = stageLayout(box, n, mine, boards, {handSize: 4});
             const label = `${box.w}×${box.h} ${n} seats, viewer ${mine}, ${boards} boards`;
             expect(s.boards.map((b) => b.index), label).toEqual(Array.from({length: boards}, (_, k) => k));
             const table = rectsOf(s);
@@ -1103,8 +1103,8 @@ describe('two and three boards', () => {
             return n <= 7 ? 20 : 16;
         };
         for (const box of BOARD_BOXES) for (const n of SEAT_COUNTS) for (const boards of [2, 3]) {
-            const narrowest = Math.min(...[0, null].map((mine) => stageLayout(box, n, mine, boards).board.card.w));
-            const s = stageLayout(box, n, 0, boards);
+            const narrowest = Math.min(...[0, null].map((mine) => stageLayout(box, n, mine, boards, {handSize: 4}).board.card.w));
+            const s = stageLayout(box, n, 0, boards, {handSize: 4});
             expect(narrowest, `${box.w}×${box.h} ${n} seats, ${boards} boards`).toBeGreaterThanOrEqual(Math.max(MULTI_BOARD_MIN, floor(box, n)));
             expect(s.board.card.w).toBeLessThanOrEqual(BOARD_CARD_MAX[s.fit]);
             expect(s.board.card.h).toBe(Math.round(s.board.card.w * CARD_RATIO));
@@ -1112,8 +1112,8 @@ describe('two and three boards', () => {
         }
         // The sizes the plan named: a 390 × 630 phone at 28 px or more, a 375 × 469 one at 24.
         for (const n of SEAT_COUNTS) for (const boards of [2, 3]) {
-            expect(stageLayout({w: 390, h: 630}, n, 0, boards).board.card.w).toBeGreaterThanOrEqual(28);
-            expect(stageLayout({w: 375, h: 469}, n, 0, boards).board.card.w).toBeGreaterThanOrEqual(24);
+            expect(stageLayout({w: 390, h: 630}, n, 0, boards, {handSize: 4}).board.card.w).toBeGreaterThanOrEqual(28);
+            expect(stageLayout({w: 375, h: 469}, n, 0, boards, {handSize: 4}).board.card.w).toBeGreaterThanOrEqual(24);
         }
     }, 120_000);
 
@@ -1124,6 +1124,32 @@ describe('two and three boards', () => {
             expect([s.board.arrangement, s.board.labels, s.boards]).toEqual(['row', false, [{index: 0, x: s.board.x, y: s.board.y, w: s.board.w, h: s.board.h, label: null}]]);
         }
     });
+
+    it('keeps several boards clear of the hands its caller names — the cards the game holds — and never takes that count from the boards', () => {
+        // How many cards a hand turns up is the table's to say, on several boards as on one: said, it is
+        // what the boards keep clear of; unsaid, it is two. Several boards are no game's name.
+        let roomier = 0;
+        for (const box of [{w: 363, h: 420}, {w: 308, h: 340}, SIDEWAYS['667 × 375']]) for (const n of SEAT_COUNTS) for (const mine of [0, null]) for (const boards of [2, 3]) {
+            const label = `${box.w}×${box.h} ${n} seats, viewer ${mine}, ${boards} boards`;
+            const [two, four] = [2, 4].map((handSize) => stageLayout(box, n, mine, boards, {handSize}));
+            expect(stageLayout(box, n, mine, boards), label).toEqual(two);
+            for (const [count, s] of [[2, two], [4, four]] as const) {
+                if (!s.board.handsClear) continue;
+                for (const p of s.seats) {
+                    if (mine !== null && p.slot === 0) continue;
+                    expect(overlaps(s.board, shownHandRect(p, s, count)), `${label}: the boards and seat ${p.seat}'s hand of ${count}`).toBe(false);
+                }
+            }
+            if (two.board.card.w > four.board.card.w) roomier++;
+        }
+        // Hands of two leave the boards more room than hands of four do, somewhere on these phones.
+        expect(roomier).toBeGreaterThan(0);
+        // The page names the count — its game's, the cards a hand of it holds at the end — so the
+        // stage's own two never stands in for PLO's four.
+        const screen = readFileSync(fileURLToPath(new URL('../../../components/poker-night/TableScreen.tsx', import.meta.url)), 'utf8');
+        expect(screen).toContain('const handSize = PLAYING_CARDS[game.variant];');
+        expect(screen).toContain('stageLayout(box, seatCount, mySeat, boardCount, {handSize, prefer, open})');
+    }, 120_000);
 
     it("builds a block of boards stacked, side by side or cascaded, with a numeral at each board's left", () => {
         for (const fit of ['tight', 'compact', 'comfortable'] as const) for (const n of [2, 3]) for (const labels of [true, false]) {
@@ -1197,7 +1223,7 @@ describe('two and three boards', () => {
     }, 120_000);
 
     it("sends a board's share of the pots from its numeral, else its left end", () => {
-        const s = stageLayout({w: 1428, h: 705}, 6, 0, 3);
+        const s = stageLayout({w: 1428, h: 705}, 6, 0, 3, {handSize: 4});
         expect(s.board.labels).toBe(true);
         for (const b of s.boards) expect(boardAnchor(s, b.index)).toEqual(b.label);
         const bare = {...s, boards: s.boards.map((b) => ({...b, label: null}))};
@@ -1207,7 +1233,7 @@ describe('two and three boards', () => {
     for (const [size, boxes] of Object.entries({...POT_BOXES, '667 × 375': [SIDEWAYS['667 × 375']], '568 × 320': [SIDEWAYS['568 × 320']]})) {
         it(`finds the pots their place and keeps the banner clear at ${size}, two and three boards, four-card hands up`, () => {
             for (const box of boxes) for (const n of SEAT_COUNTS) for (const mine of [0, null]) for (const boards of [2, 3]) {
-                const s = stageLayout(box, n, mine, boards);
+                const s = stageLayout(box, n, mine, boards, {handSize: 4});
                 const seated = s.seats.map((p) => p.seat);
                 const shown = seated.filter((seat) => seat !== mine);
                 for (const amounts of [POTS[0], POTS[3]]) for (const button of [0, n - 1]) {

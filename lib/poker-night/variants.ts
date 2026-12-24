@@ -4,27 +4,39 @@
 // handValue and the browser reads a shown hand with readShown, the same functions, so the page shows
 // exactly what the server decided (variants.test.ts holds the two equal).
 //
-// Texas hold'em and Triple T (after its throw-away) make the strongest five of the hole cards and
-// the board; PLO uses exactly two of its four hole cards with exactly three from the board. No call
-// here hands the evaluator more than seven cards.
+// Each reads its game's row of the rules table (lib/poker-night/games.GAMES) for the one property
+// it turns on, never the game's id. A game whose hand is 'any-five' (Texas hold'em, and Triple T
+// after its throw-away) makes the strongest five of the hole cards and the board; one whose hand is
+// 'two-and-three' (PLO) uses exactly two of its hole cards with exactly three from the board. No
+// call here hands the evaluator more than seven cards.
 
 import {rankOf, type Card} from '@/lib/poker/cards';
 import {evaluateCards, type HandValue} from '@/lib/poker/evaluator';
-import {PLAYING_CARDS} from '@/lib/poker-night/config';
+import {boardsFor, GAMES, type BettingLimit, type HandRule} from '@/lib/poker-night/games';
 import {bestFive, bestOmaha, playsBoard} from '@/lib/poker-night/hand-name';
 import type {GameConfig, Hand, Variant} from '@/lib/poker-night/types';
 
-export type BettingLimit = 'no-limit' | 'pot-limit';
+export type {BettingLimit} from '@/lib/poker-night/games';
 
-export const limitOf = (v: Variant): BettingLimit => (v === 'plo' ? 'pot-limit' : 'no-limit');
+export const limitOf = (v: Variant): BettingLimit => GAMES[v].limit;
+
+// How each hand rule values a hand on one board, and which five cards play: keyed by the rule, so a
+// rule the table gains does not compile until it is valued here.
+type Best = {value: HandValue; cards: Card[]};
+const VALUE_BY: Readonly<Record<HandRule, (hole: readonly Card[], board: readonly Card[]) => HandValue>> = {
+    'any-five': (hole, board) => evaluateCards([...board, ...hole]),
+    'two-and-three': (hole, board) => bestOmaha(hole, board).value,
+};
+const BEST_BY: Readonly<Record<HandRule, (hole: readonly Card[], board: readonly Card[]) => Best>> = {
+    'any-five': (hole, board) => bestFive([...board, ...hole], hole),
+    'two-and-three': (hole, board) => bestOmaha(hole, board),
+};
 
 // A hand's value on one board (at least three cards out).
-export const handValue = (v: Variant, hole: readonly Card[], board: readonly Card[]): HandValue =>
-    v === 'plo' ? bestOmaha(hole, board).value : evaluateCards([...board, ...hole]);
+export const handValue = (v: Variant, hole: readonly Card[], board: readonly Card[]): HandValue => VALUE_BY[GAMES[v].handRule](hole, board);
 
 // The value and the five cards that play on one board.
-export const bestHand = (v: Variant, hole: readonly Card[], board: readonly Card[]): {value: HandValue; cards: Card[]} =>
-    v === 'plo' ? bestOmaha(hole, board) : bestFive([...board, ...hole], hole);
+export const bestHand = (v: Variant, hole: readonly Card[], board: readonly Card[]): Best => BEST_BY[GAMES[v].handRule](hole, board);
 
 export type BoardRead = {value: HandValue; best: Card[]};
 export type ShownRead = {seat: number; cards: Card[]; reads: BoardRead[]};
@@ -34,7 +46,7 @@ export type ShownRead = {seat: number; cards: Card[]; reads: BoardRead[]};
 // away reads as nothing).
 export const readShown = (v: Variant, boards: readonly (readonly Card[])[], shown: {seat: number; cards: readonly Card[]}): ShownRead => {
     const cards = [...shown.cards];
-    const readable = cards.length === PLAYING_CARDS[v] && boards.length > 0 && boards.every((b) => b.length >= 3);
+    const readable = cards.length === GAMES[v].held && boards.length > 0 && boards.every((b) => b.length >= 3);
     return {
         seat: shown.seat, cards,
         reads: readable ? boards.map((board) => {
@@ -44,8 +56,10 @@ export const readShown = (v: Variant, boards: readonly (readonly Card[])[], show
     };
 };
 
-// "Plays the board": never in PLO, where two hole cards always play.
-export const playsBoardFor = (v: Variant, board: readonly Card[], value: HandValue): boolean => v !== 'plo' && playsBoard(board, value);
+// "Plays the board": only where a hand is any five of the cards — never where it is two-and-three
+// (PLO), since two hole cards always play.
+export const playsBoardFor = (v: Variant, board: readonly Card[], value: HandValue): boolean =>
+    GAMES[v].handRule === 'any-five' && playsBoard(board, value);
 
 // The card a Triple T player's clock throws away for them, from the cards alone: when two match in
 // rank, the odd one out (all three alike: the last dealt); otherwise the lowest.
@@ -66,9 +80,10 @@ export type Mode = {variant: Variant; boards: number};
 export const modeOf = (hand: Pick<Hand, 'variant' | 'boards'> | null, config: Pick<GameConfig, 'variant' | 'boards'>): Mode =>
     hand ? {variant: hand.variant, boards: hand.boards.length} : nextModeOf(config);
 
-// What the config deals from the next hand: more than one board only in PLO.
+// What the config deals from the next hand: its game, on the boards the game runs (games.boardsFor:
+// more than one only where the game's range holds it, whatever count the config was left with).
 export const nextModeOf = (config: Pick<GameConfig, 'variant' | 'boards'>): Mode =>
-    ({variant: config.variant, boards: config.variant === 'plo' ? config.boards : 1});
+    ({variant: config.variant, boards: boardsFor(config.variant, config.boards)});
 
 // Between hands: the host picked another game (or board count) than the hand on the table played,
 // so the next deal changes it. Never while a hand is being played, which keeps its own.

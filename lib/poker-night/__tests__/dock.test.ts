@@ -225,6 +225,19 @@ describe('what the cards make', () => {
         expect(handStrength('plo', cards('AhAc'), cards('Kh9h6h'))).toBeNull();
     });
 
+    it('names a hand by its game\'s row of the rules table: chicken\'s four as PLO\'s, nothing for cards the game does not hold', () => {
+        // Four cards that make a hand two-and-three: nothing before the flop, then the pair of aces.
+        expect(handStrength('chicken', cards('AhAc7s3d'), [])).toBeNull();
+        expect(handStrength('chicken', cards('AhAc7s3d'), cards('Kh9h6h2h'))).toEqual({category: 1, ranks: [12, 11, 7, 4]});
+        expect(handStrength('chicken', cards('AhAc'), cards('Kh9h6h'))).toBeNull();
+        expect(handStrength('chicken', cards('AhAc'), [])).toBeNull();
+        // On each of its boards, once the flop is out: a pair of aces, four aces, sevens full of threes.
+        expect(boardStrengths('chicken', cards('AhAc7s3d'), [cards('Kh9h6h'), cards('AsAd2c'), cards('7c7d3s')])?.map((d) => d.category)).toEqual([1, 7, 6]);
+        // A game that holds two never reads four, on the flop or before it.
+        expect(handStrength('holdem', cards('AhAc7s3d'), cards('Kh9h6h'))).toBeNull();
+        expect(handStrength('triple-t', cards('9c9dKs'), cards('Kh9h6h'))).toBeNull();
+    });
+
     it('follows the board as it comes', () => {
         let s = deal(three(), {holes: {0: 'AhKh'}, board: 'As7c2dKd3s'});
         expect(dockView(as(s, 0)).strength).toEqual({category: 0, ranks: [12, 11]});

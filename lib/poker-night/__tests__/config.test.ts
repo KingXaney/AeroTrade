@@ -3,7 +3,9 @@
 // more than one board for PLO only, every deal within one deck, a change back to a one-board game
 // that names no board count, the reveal's length, and the rebuy policy's two values. And the id held
 // back: chicken is in the list of games a stored config may name, and out of what is open, so no
-// input path takes it and nothing deals it.
+// input path takes it and nothing deals it. A board count is held to the range its game's row of the
+// rules table gives (lib/poker-night/games): chicken's is three boards and no fewer, and a change of
+// game that names no count takes the one the new game runs.
 
 import {describe, expect, it} from 'vitest';
 import {
@@ -65,8 +67,8 @@ describe('the games a config names', () => {
         expect(STATE_VERSION).toBe(3);
         expect(VARIANTS).toEqual(['holdem', 'plo', 'triple-t', 'chicken']);
         expect([HOLE_CARDS.chicken, PLAYING_CARDS.chicken]).toEqual([4, 4]);
-        const chicken: GameConfig = {...DEFAULT_CONFIG, variant: 'chicken'};
-        // The stored shape takes the id...
+        const chicken: GameConfig = {...DEFAULT_CONFIG, variant: 'chicken', boards: 3};
+        // The stored shape takes the id, on the three boards the game runs...
         expect(GameConfigSchema.safeParse(chicken).success).toBe(true);
         // ...and it is not among the games open here: asked for, it is turned down like any game
         // not open, from the defaults or as a host's change, and a table holding it deals nothing.
@@ -81,6 +83,51 @@ describe('the games a config names', () => {
         expect(issues({...DEFAULT_CONFIG, boards: 2})).toEqual(['boards plo-only']);
         expect(GameConfigSchema.safeParse({...DEFAULT_CONFIG, boards: 4}).success).toBe(false);
         expect(GameConfigSchema.safeParse({...DEFAULT_CONFIG, variant: 'omaha'}).success).toBe(false);
+    });
+
+    it('runs chicken on three boards and no fewer, in the stored shape too', () => {
+        const on = (boards: 1 | 2 | 3): GameConfig => ({...DEFAULT_CONFIG, variant: 'chicken', boards});
+        expect(GameConfigSchema.safeParse(on(3)).success).toBe(true);
+        for (const boards of [1, 2] as const) {
+            expect(GameConfigSchema.safeParse(on(boards)).success, String(boards)).toBe(false);
+            // A count outside a game's range has one stored message, whichever side it is out on.
+            expect(issues(on(boards)), String(boards)).toEqual(['boards plo-only']);
+        }
+        // On three the config is one a state may hold, and still not one any input path takes.
+        expect(issues(on(3))).toEqual(['variant not-open']);
+        // Four cards at each of nine seats and three boards of five: 51 of a deck's 52.
+        expect(cardsNeeded({variant: 'chicken', seats: 9, boards: 3})).toBe(51);
+        expect(GameConfigSchema.safeParse({...on(3), seats: 9}).success).toBe(true);
+    });
+
+    it('gives a game named with no board count the count it runs: three for chicken, one back at Texas hold\'em', () => {
+        const chicken = mergeConfig(DEFAULT_CONFIG, {variant: 'chicken'});
+        expect(chicken).toMatchObject({variant: 'chicken', boards: 3});
+        expect(GameConfigSchema.safeParse(chicken).success).toBe(true);
+        expect(Object.keys(chicken)).toEqual(Object.keys(DEFAULT_CONFIG));
+        expect(mergeConfig(chicken, {variant: 'holdem'})).toMatchObject({variant: 'holdem', boards: 1});
+        expect(mergeConfig(chicken, {variant: 'triple-t'})).toMatchObject({variant: 'triple-t', boards: 1});
+        // Three is inside PLO's range, so PLO keeps them, as it keeps a count picked for it.
+        expect(mergeConfig(chicken, {variant: 'plo'})).toMatchObject({variant: 'plo', boards: 3});
+        expect(mergeConfig({...DEFAULT_CONFIG, variant: 'plo', boards: 2}, {variant: 'chicken'})).toMatchObject({variant: 'chicken', boards: 3});
+        // A patch with no game leaves the boards as they are.
+        expect(mergeConfig(chicken, {turnSeconds: 60})).toMatchObject({variant: 'chicken', boards: 3, turnSeconds: 60});
+        // A patch that names its own count is laid on as asked, and the check turns it down: the
+        // merge never rewrites what a host said.
+        const asked = mergeConfig(DEFAULT_CONFIG, {variant: 'chicken', boards: 1});
+        expect(asked).toMatchObject({variant: 'chicken', boards: 1});
+        expect(issues(asked)).toEqual(['boards plo-only']);
+    });
+
+    it('leaves a name that is no game for the check to refuse: the merge has no boards to give it, and does not throw', () => {
+        // A patch is laid on before it is checked, so the merge meets names no row of the rules
+        // table answers for. It gives those no board count; the stored shape refuses the name.
+        const plo: GameConfig = {...DEFAULT_CONFIG, variant: 'plo', boards: 3};
+        for (const patch of [{variant: 'stud'}, {variant: 'stud', boards: 2}, {variant: 'toString'}, {variant: 7}]) {
+            const merged = mergeConfig(plo, patch as never);
+            expect(merged.variant, JSON.stringify(patch)).toBe(patch.variant);
+            expect(issues(merged).map((line) => line.split(' ')[0]), JSON.stringify(patch)).toEqual(['variant']);
+        }
     });
 
     it('lays the game and board count last, and goes back to one board with a game that names none', () => {

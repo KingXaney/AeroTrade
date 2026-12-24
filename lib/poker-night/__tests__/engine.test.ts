@@ -529,6 +529,13 @@ describe('the host', () => {
         expect(said(s).slice(0, 2)).toEqual(['1:small-blind 25', '2:big-blind 50']);
     });
 
+    it('refuses a config that names no game the table has rules for, as any other bad config: a refusal, never a throw', () => {
+        const s = deal(three());
+        for (const patch of [{variant: 'stud'}, {variant: 'stud', boards: 2}, {variant: 'toString'}]) {
+            expect(host(s, {op: 'config', patch: patch as never}), JSON.stringify(patch)).toEqual({ok: false, reason: 'bad-config'});
+        }
+    });
+
     it('changes the room settings at once', () => {
         let s = deal(three());
         s = ok(host(s, {op: 'settings', patch: {scene: 'deep-space', name: 'Friday'}}));

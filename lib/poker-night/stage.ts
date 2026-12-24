@@ -121,10 +121,10 @@ export type Stage = {
     centre: Px;
     // The boards together, as one block (with its numerals): what the pots, the banner, the notes and
     // the emotes keep clear of and anchor to. One board: its own row.
-    // handsClear: several boards, or one in PLO, placed clear of every hand of four that may turn up
-    // (all but the seated viewer's own, an open seat's none), as they are wherever that keeps their
-    // cards BOARD_CARD_MIN or wider. x: the table's middle, unless several boards squeezed under
-    // BOARD_CARD_MIN there deal larger elsewhere across the felt.
+    // handsClear: several boards, or one where a hand holds more than two cards (PLO's four), placed
+    // clear of every hand that may turn up (all but the seated viewer's own, an open seat's none), as
+    // they are wherever that keeps their cards BOARD_CARD_MIN or wider. x: the table's middle, unless
+    // several boards squeezed under BOARD_CARD_MIN there deal larger elsewhere across the felt.
     board: Rect & {card: Box; gap: number; arrangement: BoardArrangement; labels: boolean; handsClear: boolean};
     boards: BoardPlace[];
     pot: Rect;
@@ -372,9 +372,9 @@ const placeBoards = (
     } else {
         // Several boards: the widest cards of every arrangement, with and without their numerals, at
         // every height in the band; within MULTI_TIE of the widest, by MULTI_ORDER, the numerals, then
-        // nearest the middle — clear of every hand of four that may turn up too, unless that alone
-        // deals them under BOARD_CARD_MIN where without it they would be larger (`handsClear` says
-        // which). Nowhere at all (seven seats or more on the smallest phone on its side, as one board
+        // nearest the middle — clear of every hand that may turn up too (`hands`: PLO's four), unless
+        // that alone deals them under BOARD_CARD_MIN where without it they would be larger (`handsClear`
+        // says which). Nowhere at all (seven seats or more on the smallest phone on its side, as one board
         // at eight): cascaded at the smallest, where it covers least of the bet lines, the hands and the
         // dealer button, never a plate (fallbackY).
         type Try = {arrangement: BoardArrangement; labels: boolean; x: number; y: number; w: number};
@@ -447,9 +447,11 @@ const placeBoards = (
     return {board, boards, pot: rect(potAt ?? {x: board.x, y: board.y - board.h / 2}, potSize), potOnBoard: potAt === null};
 };
 
-// How many cards a hand turns up (two; PLO's four, which one board keeps clear of too — several boards
-// always do), and where the page drew the board (its middle's y) a moment ago, which the board keeps to
-// among places as good (`prefer`, placeBoards).
+// How many cards a hand turns up (`handSize`: the cards its game holds at the end, which the page reads
+// off the game — two unless said, PLO's four — and the stage never works out from the count of boards;
+// one board keeps clear of hands of more than two, several boards of the hands whatever they hold), and
+// where the page drew the board (its middle's y) a moment ago, which the board keeps to among places
+// as good (`prefer`, placeBoards).
 export type StageOptions = {handSize?: number; prefer?: number | null; open?: readonly number[]};
 
 // The plates, bet lines and buttons of a table, its board (or boards: `boards`, PLO's one to three)
@@ -516,8 +518,10 @@ const layoutStage = (box: Box, seatCount: number, mySeat: number | null, n: numb
     // — each moved along its row off another (nudgeHands). Texas hold'em's two (and Triple T's) are
     // moved round the board, placed first, and off a crowded column's plates and flags (placeHands); PLO's four are moved first and the board (one, or several)
     // keeps clear of them where its cards stay BOARD_CARD_MIN or wider — unless that holds only with the
-    // hands left where they are, which the board then keeps clear of instead.
-    const handSize = n > 1 ? 4 : Math.max(2, options.handSize ?? 2);
+    // hands left where they are, which the board then keeps clear of instead. Several boards are placed
+    // after the hands whatever those hold. How many cards a hand turns up is the caller's to say
+    // (options.handSize), on several boards as on one: the count of boards is never read for it.
+    const handSize = Math.max(2, options.handSize ?? 2);
     const showing = placed.filter((p) => (mySeat === null || p.slot !== 0) && !open.has(p.seat));
     const stageOf = (shown: HandPlaces, boards: BoardsPlaced): Stage => ({
         box, orientation, fit, plateSize, betSize, buttonSize, felt, centre, ...boards,

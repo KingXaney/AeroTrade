@@ -253,10 +253,10 @@ describe('migrateState', () => {
     });
 
     it('takes the chicken id at version 3, in a config and in a hand, and refuses a state labelled 2 that holds it', () => {
-        // In a config — on one board here: more than one is PLO's alone until the rules table says
-        // what each game runs — and in a hand, which keeps its own game.
+        // In a config — on three boards, the count the rules table gives the game — and in a hand,
+        // which keeps its own game.
         const config = structuredClone(current());
-        config.config = {...config.config, variant: 'chicken'};
+        config.config = {...config.config, variant: 'chicken', boards: 3};
         expect(read(config)).toBe(config);
         const inHand = structuredClone(current());
         inHand.hand!.variant = 'chicken';
@@ -273,6 +273,33 @@ describe('migrateState', () => {
         expect([1, 2, 3].map((v) => fitsVersion(v as 1 | 2 | 3, config))).toEqual([false, false, true]);
         expect([1, 2, 3].map((v) => fitsVersion(v as 1 | 2 | 3, labelled(current(), 2)))).toEqual([false, true, false]);
         expect([1, 2, 3].map((v) => fitsVersion(v as 1 | 2 | 3, fixture()))).toEqual([true, false, false]);
+    });
+
+    it('holds a chicken config to its three boards at version 3, and version 2 to no chicken config at all', () => {
+        const chicken = (boards: number, seats = START.seats): Fields => ({...START, seats, variant: 'chicken', boards});
+        // On three boards the live shape takes it, at eight seats and at nine (51 cards)...
+        const eight = tableWith(chicken(3), 3);
+        expect(read(eight)).toBe(eight);
+        const nine = tableWith(chicken(3, 9), 3);
+        expect(read(nine)).toBe(nine);
+        // ...and on one or two it was never a chicken table's: the state is unreadable.
+        for (const boards of [1, 2, 4]) {
+            const raw = tableWith(chicken(boards), 3);
+            expect(read(raw), String(boards)).toBeNull();
+            expect(unreadableKind(raw), String(boards)).toBe('broken');
+        }
+        // Version 2 never had the game: its own frozen shape refuses it on any board count.
+        for (const boards of [1, 2, 3]) {
+            const raw = tableWith(chicken(boards), 2);
+            expect(fitsVersion(2, raw), String(boards)).toBe(false);
+            expect(read(raw), String(boards)).toBeNull();
+        }
+        // The games the two versions share keep the board counts they had in both.
+        for (const [variant, boards, fits] of [['plo', 3, true], ['holdem', 1, true], ['triple-t', 1, true], ['holdem', 2, false], ['triple-t', 3, false]] as const) {
+            for (const v of [2, 3] as const) {
+                expect(fitsVersion(v, tableWith({...START, variant, boards}, v)), `version ${v}: ${variant} on ${boards}`).toBe(fits);
+            }
+        }
     });
 
     it('keeps a hand at two to four cards, held or shown, in a state labelled 2 or 3', () => {

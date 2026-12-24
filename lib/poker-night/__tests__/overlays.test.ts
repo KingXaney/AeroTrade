@@ -6,7 +6,7 @@
 // the engine would; the own-chips panel follows the rebuy rules; "chips in, by time" is newest first.
 
 import {describe, expect, it} from 'vitest';
-import {BANK_COPY, JOIN_COPY, OVERLAY_COPY, REFUSAL_COPY, TABLE_COPY} from '@/lib/learn/copy/poker-night';
+import {BANK_COPY, HOST_COPY, JOIN_COPY, OVERLAY_COPY, REFUSAL_COPY, TABLE_COPY} from '@/lib/learn/copy/poker-night';
 import {nextDueAt} from '@/lib/poker-night/clock';
 import {DEFAULT_CONFIG, checkConfig, mergeConfig} from '@/lib/poker-night/config';
 import {reduce} from '@/lib/poker-night/engine';
@@ -253,6 +253,26 @@ describe('the settings form', () => {
         // Two or three boards, PLO's alone.
         expect(checkGameForm(plo, {...gameFormOf(plo), boards: 2}, GAME_FIELDS)).toEqual({ok: true, patch: {boards: 2}});
         expect(checkGameForm(plo, {...gameFormOf(plo), boards: 3}, GAME_FIELDS)).toEqual({ok: true, patch: {boards: 3}});
+    });
+
+    it('sends the board count the game runs, whatever count the form was left on', () => {
+        // PLO sends what was picked.
+        expect(checkGameForm(config, {...gameFormOf(config), variant: 'plo', boards: 3}, GAME_FIELDS)).toEqual({ok: true, patch: {variant: 'plo', boards: 3}});
+        // A table that holds chicken on its three boards: its form opens on three, goes back to a
+        // one-board game on one, and to PLO keeping the three.
+        const chicken = {...config, variant: 'chicken' as const, boards: 3 as const};
+        expect(gameFormOf(chicken)).toMatchObject({variant: 'chicken', boards: 3});
+        expect(checkGameForm(chicken, {...gameFormOf(chicken), variant: 'holdem'}, GAME_FIELDS)).toEqual({ok: true, patch: {variant: 'holdem', boards: 1}});
+        expect(checkGameForm(chicken, {...gameFormOf(chicken), variant: 'triple-t'}, GAME_FIELDS)).toEqual({ok: true, patch: {variant: 'triple-t', boards: 1}});
+        expect(checkGameForm(chicken, {...gameFormOf(chicken), variant: 'plo'}, GAME_FIELDS)).toEqual({ok: true, patch: {variant: 'plo'}});
+        // Picked on a form left on one board (or two), chicken is asked for on its three: the one
+        // thing turned down is the game, not open here yet — never its board count, which the form
+        // set by the rule.
+        for (const boards of [1, 2, 3] as const) {
+            expect(checkGameForm(config, {...gameFormOf(config), variant: 'chicken', boards}, GAME_FIELDS), String(boards))
+                .toEqual({ok: false, message: HOST_COPY.issues['not-open']});
+        }
+        expect(HOST_COPY.issues['not-open']).not.toBe(HOST_COPY.issues['plo-only']);
     });
 
     it('turns down what the engine would, in the drawer\'s words', () => {

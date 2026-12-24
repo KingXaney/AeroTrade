@@ -46,7 +46,7 @@ export type GameConfig = {
     pauseSeconds: number;
     sitOutAfter: number; // consecutive timeouts that make a player away
     variant: Variant;
-    boards: BoardCount; // more than one for PLO only
+    boards: BoardCount; // a count the game runs (lib/poker-night/games): more than one only where its range holds it
 };
 
 // What everyone sees and the host changes at once.

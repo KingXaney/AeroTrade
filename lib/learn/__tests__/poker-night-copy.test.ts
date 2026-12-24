@@ -310,6 +310,21 @@ describe('the games', () => {
         });
     });
 
+    it('says a board count only for a game that offers a choice of boards: a three-board Chicken table is just its name', () => {
+        expect(MODE_COPY.label('chicken', 3)).toBe('Chicken');
+        expect(MODE_COPY.spokenLabel('chicken', 3)).toBe('Chicken');
+        // PLO offers one to three, so its count past one is said; a one-board game has none to say.
+        expect([1, 2, 3].map((boards) => MODE_COPY.label('plo', boards))).toEqual(['PLO', 'PLO · 2 boards', 'PLO · 3 boards']);
+        expect([1, 2, 3].map((boards) => MODE_COPY.spokenLabel('plo', boards))).toEqual(['Pot-limit Omaha', 'Pot-limit Omaha, 2 boards', 'Pot-limit Omaha, 3 boards']);
+        expect([MODE_COPY.label('holdem', 1), MODE_COPY.label('triple-t', 1)]).toEqual(["Texas hold'em", 'Triple T']);
+        expect([MODE_COPY.spokenLabel('holdem', 1), MODE_COPY.spokenLabel('triple-t', 1)]).toEqual(["Texas hold'em", 'Triple T poker']);
+        // No game but PLO reads with a count, whatever number reaches the label.
+        for (const variant of VARIANTS) {
+            const counted = [2, 3].some((boards) => MODE_COPY.label(variant, boards) !== MODE_COPY.short[variant] || MODE_COPY.spokenLabel(variant, boards) !== MODE_COPY.spoken[variant]);
+            expect(counted, variant).toBe(MODE_COPY.short[variant] === 'PLO');
+        }
+    });
+
     it('reads as the table prints it', () => {
         expect(MODE_COPY.short).toEqual({holdem: "Texas hold'em", plo: 'PLO', 'triple-t': 'Triple T', chicken: 'Chicken'});
         expect(MODE_COPY.spoken).toEqual({holdem: "Texas hold'em", plo: 'Pot-limit Omaha', 'triple-t': 'Triple T poker', chicken: 'Chicken'});

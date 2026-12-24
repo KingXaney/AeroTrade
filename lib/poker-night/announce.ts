@@ -11,6 +11,7 @@ import type {Card} from '@/lib/poker/cards';
 import {potTotal} from '@/lib/poker-night/bet-sizing';
 import {legalFor} from '@/lib/poker-night/betting';
 import type {TableEvent} from '@/lib/poker-night/events';
+import {GAMES, holdsExtra} from '@/lib/poker-night/games';
 import {describeHand} from '@/lib/poker-night/hand-name';
 import {playerAt} from '@/lib/poker-night/reveal';
 import type {EntryKind} from '@/lib/poker-night/types';
@@ -58,8 +59,9 @@ export const announcementsFor = (events: readonly TableEvent[], ctx: AnnounceCon
             case 'deal':
                 if (e.changed) polite.push(ANNOUNCE_COPY.newGame(MODE_COPY.spokenLabel(e.variant, e.boards)));
                 if (ctx.mySeat === null || !ctx.hole || !e.seats.includes(ctx.mySeat)) break;
-                // Triple T: three cards, one to throw away now — said at once.
-                if (e.variant === 'triple-t' && ctx.hole.length === 3) assertive.push(DISCARD_COPY.announceStart(ctx.hole));
+                // A game that opens on a throw-away (Triple T), and a hand still holding the card
+                // to throw: three cards, one to throw away now — said at once.
+                if (GAMES[e.variant].step === 'throw-away' && holdsExtra(e.variant, ctx.hole.length)) assertive.push(DISCARD_COPY.announceStart(ctx.hole));
                 else polite.push(ANNOUNCE_COPY.dealt(ctx.hole));
                 break;
             case 'discard':

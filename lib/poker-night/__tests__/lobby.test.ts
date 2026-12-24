@@ -7,7 +7,7 @@
 import {describe, expect, it} from 'vitest';
 import {HOST_COPY, LOBBY_COPY, MODE_COPY, POKER_NIGHT_COPY} from '@/lib/learn/copy/poker-night';
 import {avatarForUser, encodeAvatar} from '@/lib/poker-night/avatar';
-import {checkConfig, DEFAULT_CONFIG, mergeConfig, TIMING} from '@/lib/poker-night/config';
+import {checkConfig, DEFAULT_CONFIG, GameConfigSchema, mergeConfig, TIMING} from '@/lib/poker-night/config';
 import {LIMITS} from '@/lib/poker-night/limits';
 import {DEFAULT_PERSONAL_LOOK} from '@/lib/poker-night/personal';
 import {
@@ -418,6 +418,26 @@ describe('the form under "Set it up first"', () => {
         // A board count past one is PLO's alone: the form sends one for any other game.
         expect(configFromForm({...DEFAULT_FORM, variant: 'holdem', boards: 3})).toMatchObject({variant: 'holdem', boards: 1});
         expect(configFromForm({...DEFAULT_FORM, variant: 'plo', boards: 2})).toMatchObject({variant: 'plo', boards: 2});
+    });
+
+    it('sends the board count its game runs, whatever count the form was left on', () => {
+        // Chicken runs three boards: a form left on one, or on two, sends three, and what it sends
+        // is a config a state may hold.
+        for (const boards of [1, 2, 3] as const) {
+            const sent = configFromForm({...DEFAULT_FORM, variant: 'chicken', boards});
+            expect(sent, String(boards)).toMatchObject({variant: 'chicken', boards: 3});
+            expect(GameConfigSchema.safeParse(mergeConfig(DEFAULT_CONFIG, sent)).success, String(boards)).toBe(true);
+        }
+        // PLO still sends what was picked; a one-board game sends one.
+        for (const boards of [1, 2, 3] as const) {
+            expect(configFromForm({...DEFAULT_FORM, variant: 'plo', boards})).toMatchObject({variant: 'plo', boards});
+            expect(configFromForm({...DEFAULT_FORM, variant: 'triple-t', boards})).toMatchObject({variant: 'triple-t', boards: 1});
+            expect(configFromForm({...DEFAULT_FORM, variant: 'holdem', boards})).toMatchObject({variant: 'holdem', boards: 1});
+        }
+        // The board picker offers what the same rule keeps: one count for chicken, so no choice
+        // is drawn — and no game the form lists is chicken yet.
+        expect(boardChoices('chicken')).toEqual([3]);
+        expect(GAME_CHOICES).not.toContain('chicken');
     });
 
     it('keeps the chips chosen while the blinds allow them, else the nearest allowed', () => {

@@ -24,8 +24,9 @@ import {
     applyMove, commit, FLAG_OF, foldOutOfTurn, legalFor, owed, pushLog, recheck, settleTurn, snapshotFromState, type Flow, type How,
 } from '@/lib/poker-night/betting';
 import {
-    ASKS, checkConfig, dealable, DEFAULT_CONFIG, DEFAULT_SETTINGS, discardMs, ENTRY_FLAGS, HOLE_CARDS, mergeConfig, REQUESTS, RoomSettingsSchema, TIMING,
+    ASKS, checkConfig, dealable, DEFAULT_CONFIG, DEFAULT_SETTINGS, discardMs, ENTRY_FLAGS, mergeConfig, REQUESTS, RoomSettingsSchema, TIMING,
 } from '@/lib/poker-night/config';
+import {boardsFor, GAMES, holdsExtra} from '@/lib/poker-night/games';
 import {cashOut, hasBought, isSettled, ledgerRow, needsHost, recordBuy} from '@/lib/poker-night/ledger';
 import {eligibleSeats, isLive, liveSeatOf, positions, seatOf} from '@/lib/poker-night/seats';
 import {closeBetting, closeTable, dealStreet, shownHand, summarize} from '@/lib/poker-night/showdown';
@@ -464,8 +465,9 @@ const setPre = (w: Work, by: string, pre: PreAction | null): Refusal | typeof NO
 
 const liveCount = (hand: Hand): number => hand.seats.filter((p) => !p.folded).length;
 
-// A player still to throw a card away: in the throw-away, not folded, holding three.
-const pendingDiscard = (hand: Hand, p: HandSeat): boolean => hand.phase === 'discard' && !p.folded && p.hole.length === HOLE_CARDS['triple-t'];
+// A player still to throw a card away: in the throw-away, not folded, holding more cards than the
+// hand's game plays (Triple T's three).
+const pendingDiscard = (hand: Hand, p: HandSeat): boolean => hand.phase === 'discard' && !p.folded && holdsExtra(hand.variant, p.hole.length);
 
 const pendingDiscards = (hand: Hand): HandSeat[] => hand.seats.filter((p) => pendingDiscard(hand, p));
 
@@ -539,10 +541,13 @@ const startHand = (w: Work, deck: Card[], draw: number): void => {
     const fresh = eligible.filter((i) => !s.seats[i]!.owesPost).length < 2;
     const {bb, sb, button, order} = positions(s, eligible, draw);
     const {smallBlind, bigBlind, ante, variant} = s.config;
-    const boards = variant === 'plo' ? s.config.boards : 1;
-    const {holes, runs} = dealFrom(deck, order.length, HOLE_CARDS[variant], boards);
+    // The game's row of the rules table: the cards it deals, the boards it runs (the config's count
+    // held to the game's range) and whether the hand opens on a throw-away.
+    const rules = GAMES[variant];
+    const boards = boardsFor(variant, s.config.boards);
+    const {holes, runs} = dealFrom(deck, order.length, rules.dealt, boards);
     const owes = new Set(order.filter((i) => s.seats[i]!.owesPost));
-    const throwAway = variant === 'triple-t';
+    const throwAway = rules.step === 'throw-away';
     const hand: Hand = {
         no, startedAt: w.at, variant, button, smallBlindSeat: sb, bigBlindSeat: bb, smallBlind, bigBlind, ante,
         seats: order.map((i, k) => ({

@@ -313,14 +313,16 @@ const DockHand = ({dock, deadline, waitingFor, anims, look, throwing, disabled}:
     const peekOn = room.personal.peek && dock.hole !== null && (dock.dealtIn || dock.mucked);
     const hidden = peekOn && !peeking;
     const peek = room.personal.peek ? {peeking, onPeek: setPeeking} : null;
-    // Triple T's throw-away, still to throw: the three to pick from, and what the two kept make.
+    // The throw-away (Triple T's), still to throw: the three to pick from, and what the two kept
+    // make in the game being played.
+    const game = modeOf(hand, room.config).variant;
     const picking = dock.discard?.pending && dock.discard.cards ? dock.discard.cards : null;
-    const kept = picking && throwing.picked !== null ? handStrength('triple-t', picking.filter((c) => c !== throwing.picked), []) : null;
+    const kept = picking && throwing.picked !== null ? handStrength(game, picking.filter((c) => c !== throwing.picked), []) : null;
     return (
         <>
             {picking
                 ? <DiscardPicker cards={picking} throwing={throwing} disabled={disabled} peek={peek}/>
-                : <HoleCards seat={dock.seat!} hole={dock.hole} slots={HOLE_CARDS[modeOf(hand, room.config).variant]} holding={dock.dealtIn} folded={dock.mucked}
+                : <HoleCards seat={dock.seat!} hole={dock.hole} slots={HOLE_CARDS[game]} holding={dock.dealtIn} folded={dock.mucked}
                              handNo={hand?.no ?? null} anims={anims} look={look} thrown={room.view?.me.discard ?? null} peek={peek}/>}
             <div className="pn-dock-line flex min-w-0 flex-col items-start gap-1">
                 {room.mode === 'reconnecting' && <Reconnecting/>}

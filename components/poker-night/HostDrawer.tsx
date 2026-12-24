@@ -130,7 +130,7 @@ const GameSection = () => {
                 <MicroLabel as="p">{MODE_COPY.gameLabel}</MicroLabel>
                 <GameChoice value={form.variant} onChange={(variant) => set('variant', variant)} hook="host-game"/>
             </div>
-            {form.variant === 'plo' && <BoardsChoice variant={form.variant} value={form.boards} onChange={(boards) => set('boards', boards)} hook="host-boards"/>}
+            <BoardsChoice variant={form.variant} value={form.boards} onChange={(boards) => set('boards', boards)} hook="host-boards"/>
             <div className="space-y-2">
                 <MicroLabel as="p">{HOST_COPY.blinds}</MicroLabel>
                 <div className="flex flex-wrap gap-1.5">
