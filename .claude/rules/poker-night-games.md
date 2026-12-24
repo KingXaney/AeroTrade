@@ -69,6 +69,8 @@ Part 4 of 4: the rest is `.claude/rules/poker-night.md`, `.claude/rules/poker-ni
   the live one keeps a literal rule of its own (`MOST_BOARDS_V2` in `lib/poker-night/migrate`): a
   frozen shape reads none of the live tables.
 - A pot is paid in parts, and a part is read by its kind, never by its place in the pot as a board.
+  That place is named `part` wherever it travels (`PaidPart.part`, `PotPayout.part`,
+  `StreamChip.part`); a key named `board` is always a real board.
   `variants.partsOf(variant, boards)` expands the row's `parts` (`PARTS_BY`, keyed by `PartRule`, so
   a rule the table gains does not compile until it has parts): 'each-board' is `{kind: 'board',
   board}` a board, 'any-board' one `{kind: 'any-board'}`. `partValue` is a hand's value for a part —
@@ -92,7 +94,7 @@ Part 4 of 4: the rest is `.claude/rules/poker-night.md`, `.claude/rules/poker-ni
   a look carries for this is optional: `PotPayout.onBoard`, `RevealedHand.parts` and
   `ResultLook.byBoard` are required (`events.test` and `reveal.test` hold their types), so a win, a
   reveal or a look that left one out does not compile, and no reader keeps a rule of its own for
-  one that did. Nothing is read off the win event's own count (`boards`, the parts a pot has).
+  one that did. Nothing is read off the win event's own count (`parts`, the parts a pot has).
 - `variants.readShown` reads a shown hand twice: `reads`, board by board — what the dock, the
   boards sheet and the log say of each board — and `parts`, one read a part of its game's pot: its
   value, the five cards that play and the board that made them (a board part's own; an any-board

@@ -107,7 +107,7 @@ export const announcementsFor = (events: readonly TableEvent[], ctx: AnnounceCon
                     const board = part.onBoard;
                     const won = board === null ? rest : onBoards.get(board) ?? new Map();
                     if (board !== null) onBoards.set(board, won);
-                    for (const w of part.winners) addWon(won, w.seat, w.share, part.board);
+                    for (const w of part.winners) addWon(won, w.seat, w.share, part.part);
                 }
                 // Pots paid on two or three boards: board by board, the most chips first, a share of no chips unsaid.
                 for (const [board, won] of [...onBoards].sort((a, b) => a[0] - b[0])) {

@@ -82,13 +82,13 @@ export const resultLook = (hand: Pick<HandView, 'no' | 'variant' | 'boards' | 'r
     for (const pot of result.pots) {
         const paid = paidAs(hand.variant, hand.boards.length, pot.winners.length);
         for (const part of paidParts(pot)) {
-            if (namedBoard(paid, part.board) !== null) byBoard = true;
+            if (namedBoard(paid, part.part) !== null) byBoard = true;
             part.winners.forEach((seat, j) => {
                 const share = part.shares[j];
                 totals.set(seat, (totals.get(seat) ?? 0) + share);
                 // The winner's hand for this part, when it was shown.
-                const read = readOf.get(seat)?.parts[part.board] ?? null;
-                const at = result.showdown ? listedOn(paid[part.board], read) : 0;
+                const read = readOf.get(seat)?.parts[part.part] ?? null;
+                const at = result.showdown ? listedOn(paid[part.part], read) : 0;
                 const list = at === null ? undefined : lists[at];
                 if (!list) return;
                 const listed = list.get(seat);

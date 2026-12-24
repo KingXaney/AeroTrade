@@ -111,7 +111,8 @@ Triple T the parts are the boards, so no stored pot changes meaning.
   boards sheet (a pot's winner is listed under the board that made the hand, not always board 1),
   the dock's board pills, and the results pause (a second for each board or part past the first,
   whichever is more).
-- `PaidPart.board` and the win event's `board` are renamed `part`.
+- `PaidPart.board` and the win event's `PotPayout.board` are renamed `part`, and the event's
+  count of a pot's parts, `boards`, is renamed `parts`.
 
 ### 3. Versions
 

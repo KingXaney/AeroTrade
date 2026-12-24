@@ -110,7 +110,7 @@ describe('a hand, step by step', () => {
         expect(kinds(end)).toEqual(['fold', 'fold', 'refund', 'win']);
         expect(only(end, 'refund')[0]).toMatchObject({seat: 1, amount: 100});
         // The refund took the bet line back to nothing: there is nothing left to sweep.
-        expect(only(end, 'win')[0]).toMatchObject({uncontested: true, big: false, boards: 1, pots: [{pot: 0, board: 0, amount: 60, winners: [{seat: 1, share: 60}]}], totals: [{seat: 1, amount: 60}]});
+        expect(only(end, 'win')[0]).toMatchObject({uncontested: true, big: false, parts: 1, pots: [{pot: 0, part: 0, amount: 60, winners: [{seat: 1, share: 60}]}], totals: [{seat: 1, amount: 60}]});
     });
 
     it('sweeps a called bet on the river and reveals the showdown with the five cards that play', () => {
@@ -131,7 +131,7 @@ describe('a hand, step by step', () => {
         expect(winner.best[0].sort()).toEqual(bestFive([...board, ...cards('QsQd')], cards('QsQd')).cards.sort());
         expect(winner.values).toHaveLength(1);
         expect(reveal.boards).toEqual([board]);
-        expect(only(end, 'win')[0]).toMatchObject({uncontested: false, fresh: true, boards: 1, revealMs: s.hand!.result!.revealMs, pots: [{pot: 0, board: 0, amount: 140}]});
+        expect(only(end, 'win')[0]).toMatchObject({uncontested: false, fresh: true, parts: 1, revealMs: s.hand!.result!.revealMs, pots: [{pot: 0, part: 0, amount: 140}]});
     });
 });
 
@@ -253,8 +253,8 @@ describe('PLO on three boards', () => {
         expect(reveal.boards).toEqual(BOARDS.map(cards));
         expect(reveal.hands.every((h) => h.best.length === 3 && h.values.length === 3)).toBe(true);
         const win = only(end, 'win')[0];
-        expect(win).toMatchObject({boards: 3, uncontested: false, revealMs: s.hand!.result!.revealMs});
-        expect(win.pots.map((p) => [p.pot, p.board, p.amount, p.winners])).toEqual([
+        expect(win).toMatchObject({parts: 3, uncontested: false, revealMs: s.hand!.result!.revealMs});
+        expect(win.pots.map((p) => [p.pot, p.part, p.amount, p.winners])).toEqual([
             [0, 0, 20, [{seat: 0, share: 20}]], [0, 1, 20, [{seat: 1, share: 20}]], [0, 2, 20, [{seat: 1, share: 20}]],
         ]);
         expect(win.totals).toEqual([{seat: 0, amount: 20}, {seat: 1, amount: 40}]);
@@ -268,7 +268,7 @@ describe('PLO on three boards', () => {
         const before = view(s);
         s = moves(s, F, F);
         const win = only(diffViews(before, view(s)), 'win')[0];
-        expect(win).toMatchObject({boards: 1, uncontested: true, pots: [{pot: 0, board: 0, amount: 20, winners: [{seat: 1, share: 20}]}]});
+        expect(win).toMatchObject({parts: 1, uncontested: true, pots: [{pot: 0, part: 0, amount: 20, winners: [{seat: 1, share: 20}]}]});
     });
 });
 
@@ -343,8 +343,8 @@ describe('a pot paid whole to the best of any board', () => {
         expect([0, 1, 2].map((seat) => by(seat).winner)).toEqual([true, false, false]);
         expect(reveal.winners).toEqual([0]);
         const [win] = only(events, 'win');
-        expect(win).toMatchObject({boards: 1, uncontested: false, fresh: true, revealMs: s.hand!.result!.revealMs});
-        expect(win.pots).toEqual([{pot: 0, board: 0, onBoard: null, amount: 60, winners: [{seat: 0, share: 60}]}]);
+        expect(win).toMatchObject({parts: 1, uncontested: false, fresh: true, revealMs: s.hand!.result!.revealMs});
+        expect(win.pots).toEqual([{pot: 0, part: 0, onBoard: null, amount: 60, winners: [{seat: 0, share: 60}]}]);
         expect(win.totals).toEqual([{seat: 0, amount: 60}]);
         const ids = events.map((e) => e.id);
         expect(new Set(ids).size).toBe(ids.length);
@@ -356,10 +356,10 @@ describe('a pot paid whole to the best of any board', () => {
             'flop:0', 'flop:1', 'flop:2', 'turn:0', 'turn:1', 'turn:2', 'river:0', 'river:1', 'river:2',
         ]);
         const [win] = only(events, 'win');
-        expect(win).toMatchObject({boards: 1, uncontested: false});
+        expect(win).toMatchObject({parts: 1, uncontested: false});
         expect(win.pots).toEqual([
-            {pot: 1, board: 0, onBoard: null, amount: 400, winners: [{seat: 1, share: 400}]},
-            {pot: 0, board: 0, onBoard: null, amount: 300, winners: [{seat: 0, share: 300}]},
+            {pot: 1, part: 0, onBoard: null, amount: 400, winners: [{seat: 1, share: 400}]},
+            {pot: 0, part: 0, onBoard: null, amount: 300, winners: [{seat: 0, share: 300}]},
         ]);
         expect(win.totals).toEqual([{seat: 0, amount: 300}, {seat: 1, amount: 400}]);
     });
@@ -371,16 +371,16 @@ describe('a pot paid whole to the best of any board', () => {
         const river = view(s);
         s = moves(s, X);
         const [split] = only(diffViews(river, view(s, s.hand!.result!.completedAt)), 'win');
-        expect(split.boards).toBe(3);
-        expect(split.pots.map((p) => [p.board, p.onBoard, p.winners.map((w) => w.seat)])).toEqual([[0, 0, [1]], [1, 1, [1]], [2, 2, [0]]]);
+        expect(split.parts).toBe(3);
+        expect(split.pots.map((p) => [p.part, p.onBoard, p.winners.map((w) => w.seat)])).toEqual([[0, 0, [1]], [1, 1, [1]], [2, 2, [0]]]);
         // Won by a fold, whatever the boards and whichever the game: one part, and no board's.
         let t = deal(three([1000, 1000, 1000], {variant: 'plo', boards: 3}), THIRD_BOARD);
         const dealt = view(t);
         t = moves(t, F, F);
-        expect(only(diffViews(dealt, view(t)), 'win')[0].pots.map((p) => [p.board, p.onBoard])).toEqual([[0, null]]);
+        expect(only(diffViews(dealt, view(t)), 'win')[0].pots.map((p) => [p.part, p.onBoard])).toEqual([[0, null]]);
         const folded = only(ended(FOLDED_BEFORE_FLOP).events, 'win')[0];
-        expect(folded).toMatchObject({boards: 1, uncontested: true, totals: [{seat: 1, amount: 20}]});
-        expect(folded.pots).toEqual([{pot: 0, board: 0, onBoard: null, amount: 20, winners: [{seat: 1, share: 20}]}]);
+        expect(folded).toMatchObject({parts: 1, uncontested: true, totals: [{seat: 1, amount: 20}]});
+        expect(folded.pots).toEqual([{pot: 0, part: 0, onBoard: null, amount: 20, winners: [{seat: 1, share: 20}]}]);
         expect(only(ended(FOLDED_BEFORE_FLOP).events, 'reveal')).toEqual([]);
         // One board: its part is the board, and with one board there is none to tell apart.
         let u = deal(three(), {board: '2c7d9s3s4c'});
@@ -388,7 +388,7 @@ describe('a pot paid whole to the best of any board', () => {
         const last = view(u);
         u = moves(u, X);
         const one = diffViews(last, view(u, u.hand!.result!.completedAt));
-        expect(only(one, 'win')[0].pots.map((p) => [p.board, p.onBoard])).toEqual([[0, null]]);
+        expect(only(one, 'win')[0].pots.map((p) => [p.part, p.onBoard])).toEqual([[0, null]]);
         // A hand shown on one board reads one part, the board's own.
         for (const h of only(one, 'reveal')[0].hands) expect(h.parts).toEqual([{value: h.values[0], best: h.best[0], board: 0}]);
     });

@@ -118,15 +118,15 @@ const resultLines = (no: number, mode: LogMode, hands: readonly ReadHand[], pots
         // board, to the best of any board, or uncontested — is one line and names none.
         const paid = paidAs(mode.variant, mode.boards.length, pot.winners.length);
         for (const part of paidParts(pot)) {
-            const board = namedBoard(paid, part.board);
-            const key = board === null && part.board === 0 ? `${no}:pot:${i}` : `${no}:pot:${i}:${part.board}`;
+            const board = namedBoard(paid, part.part);
+            const key = board === null && part.part === 0 ? `${no}:pot:${i}` : `${no}:pot:${i}:${part.part}`;
             const shares = part.winners.map((seat, j) => ({seat, share: part.shares[j]}));
             if (shares.length === 0 || (board !== null && part.amount === 0)) continue;
             if (hands.length === 0 && shares.length === 1) {
                 lines.push({key, kind: 'result', text: LOG_COPY.uncontested(nameOf(shares[0].seat), shares[0].share), seat: shares[0].seat});
             } else if (shares.length === 1) {
                 const seat = shares[0].seat;
-                lines.push({key, kind: 'result', text: LOG_COPY.wins(nameOf(seat), shares[0].share, partPhraseOf(bySeat.get(seat), part.board), index, board), seat});
+                lines.push({key, kind: 'result', text: LOG_COPY.wins(nameOf(seat), shares[0].share, partPhraseOf(bySeat.get(seat), part.part), index, board), seat});
             } else {
                 lines.push({key, kind: 'result', text: LOG_COPY.split(shares.map((s) => ({name: nameOf(s.seat), amount: s.share})), index, board), seat: null});
             }

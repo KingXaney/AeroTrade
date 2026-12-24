@@ -234,7 +234,7 @@ describe('a pot paid whole to the best of any board', () => {
         // A count that lied moves no line — of that win, or of a chicken pot's one part. The count's
         // key is named once and held to the win event's own, so a rename cannot leave this lying
         // about a key nothing carries.
-        const count = 'boards' satisfies keyof Extract<TableEvent, {kind: 'win'}>;
+        const count = 'parts' satisfies keyof Extract<TableEvent, {kind: 'win'}>;
         const lied = (events: TableEvent[], parts: number): TableEvent[] => events.map((e) => (e.kind === 'win' ? {...e, [count]: parts} : e));
         const counted = (events: TableEvent[]) => events.flatMap((e) => (e.kind === 'win' ? [e[count]] : []));
         const {prev: before, v: after} = ending(THIRD_BOARD_WINS);

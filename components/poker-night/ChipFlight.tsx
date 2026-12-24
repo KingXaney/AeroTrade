@@ -83,7 +83,7 @@ const ChipFlight = ({stage, pots, anims, handNo}: {stage: Stage; pots: PotPlan |
                 if (!place) return null;
                 const from = offset(chip.from === 'board' ? boardAnchor(stage, chip.board) : potOf(chip.pot), place.plate);
                 // The chips of the part this chip is of: a part is found by its place in its pot, never by a board.
-                const amount = a.event.pots.find((p) => p.pot === chip.pot && p.board === chip.part)?.amount ?? 1;
+                const amount = a.event.pots.find((p) => p.pot === chip.pot && p.part === chip.part)?.amount ?? 1;
                 return (
                     <span key={`${a.id}:${chip.key}`} className="pn-fly pn-chip-stream" data-anim="stream" data-pot={chip.pot} data-board={chip.board} data-to={chip.seat}
                           style={fly(place.plate, animVars(a, chip.at, BEAT.STREAM * (a.pace ?? 1), {dx: from.dx, dy: from.dy}))}>

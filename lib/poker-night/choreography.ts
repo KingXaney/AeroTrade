@@ -59,7 +59,7 @@ export const BEAT = {
 // −1, its index on the board, and which board), a shown hand's card.
 export type CardTiming = {seat: number; index: number; at: number; board?: number};
 // One chip of a pot's stream to one of its winners (pot 0 is the main pot): of which part of the pot
-// (`part`, its place in the pot: PotPayout.board), and from where — the pot's pill, or for a board's
+// (`part`, its place in the pot: PotPayout.part), and from where — the pot's pill, or for a board's
 // share of a pot paid on two or three boards the numeral of that board (`board`, which is 0 and says
 // nothing for a chip from the pot).
 export type StreamChip = {key: string; pot: number; part: number; board: number; seat: number; at: number; from: 'pot' | 'board'};
@@ -203,7 +203,7 @@ export const scheduleBatch = (events: readonly TableEvent[]): Batch => {
                         if (part.amount === 0) continue;
                         const board = part.onBoard;
                         const start = board === null ? leave : leave + BEAT.SPLIT_LEAD + board * BEAT.BOARD_STREAM_GAP;
-                        if (board !== null) splits.push({key: `${pot}:${part.board}`, pot, board, amount: part.amount, at: leave});
+                        if (board !== null) splits.push({key: `${pot}:${part.part}`, pot, board, amount: part.amount, at: leave});
                         const paid = part.winners.filter((w) => w.share > 0);
                         // Each winner's part of the stream, by share of the pot; every winner at least one chip.
                         const counts = paid.map((w) => Math.max(1, Math.round((BEAT.STREAM_CHIPS * w.share) / Math.max(1, potAmount))));
@@ -213,7 +213,7 @@ export const scheduleBatch = (events: readonly TableEvent[]): Batch => {
                                 if (round >= counts[i]) return;
                                 const at = start + k++ * BEAT.STREAM_STAGGER;
                                 streams.push({
-                                    key: `${pot}:${part.board}:${w.seat}:${round}`, pot, part: part.board, board: board ?? 0, seat: w.seat, at,
+                                    key: `${pot}:${part.part}:${w.seat}:${round}`, pot, part: part.part, board: board ?? 0, seat: w.seat, at,
                                     from: board === null ? 'pot' : 'board',
                                 });
                                 const land = at + BEAT.STREAM * 0.85;

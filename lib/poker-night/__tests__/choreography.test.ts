@@ -108,8 +108,8 @@ describe('one batch', () => {
 
     it('splits a pot\'s stream between its winners by share', () => {
         const event: TableEvent = {
-            kind: 'win', id: '7:win', handNo: 7, uncontested: false, big: false, fresh: true, revealMs: 3000, boards: 1,
-            pots: [{pot: 0, board: 0, onBoard: null, amount: 300, winners: [{seat: 1, share: 150}, {seat: 4, share: 150}]}],
+            kind: 'win', id: '7:win', handNo: 7, uncontested: false, big: false, fresh: true, revealMs: 3000, parts: 1,
+            pots: [{pot: 0, part: 0, onBoard: null, amount: 300, winners: [{seat: 1, share: 150}, {seat: 4, share: 150}]}],
             totals: [{seat: 1, amount: 150}, {seat: 4, amount: 150}],
         };
         const win = scheduleBatch([event]).items[0];
@@ -123,8 +123,8 @@ describe('one batch', () => {
 
     it('draws a result the table had already shown in place', () => {
         const event: TableEvent = {
-            kind: 'win', id: '7:win', handNo: 7, uncontested: true, big: true, fresh: false, revealMs: 1500, boards: 1,
-            pots: [{pot: 0, board: 0, onBoard: null, amount: 60, winners: [{seat: 1, share: 60}]}], totals: [{seat: 1, amount: 60}],
+            kind: 'win', id: '7:win', handNo: 7, uncontested: true, big: true, fresh: false, revealMs: 1500, parts: 1,
+            pots: [{pot: 0, part: 0, onBoard: null, amount: 60, winners: [{seat: 1, share: 60}]}], totals: [{seat: 1, amount: 60}],
         };
         expect(scheduleBatch([event]).items).toEqual([expect.objectContaining({still: true, at: 0, dur: 0})]);
     });
@@ -192,8 +192,8 @@ describe('PLO on three boards', () => {
         const showing = revealMs({showdown: true, pots: [1, 2, 3, 4, 5], boards: 3});
         const winners = (pot: number) => [{seat: pot % 9, share: 100}, {seat: (pot + 4) % 9, share: 100}];
         const event: TableEvent = {
-            kind: 'win', id: '9:win', handNo: 9, uncontested: false, big: true, fresh: true, revealMs: showing, boards: 3,
-            pots: [4, 3, 2, 1, 0].flatMap((pot) => [0, 1, 2].map((board) => ({pot, board, onBoard: board, amount: 200, winners: winners(pot + board)}))),
+            kind: 'win', id: '9:win', handNo: 9, uncontested: false, big: true, fresh: true, revealMs: showing, parts: 3,
+            pots: [4, 3, 2, 1, 0].flatMap((pot) => [0, 1, 2].map((board) => ({pot, part: board, onBoard: board, amount: 200, winners: winners(pot + board)}))),
             totals: Array.from({length: 9}, (_, seat) => ({seat, amount: 100})),
         };
         const hands = Array.from({length: 9}, (_, seat) => ({seat, cards: [0, 1, 2, 3].map((c) => seat * 4 + c), best: [[], [], []], values: [1, 1, 1], parts: [0, 1, 2].map((board) => ({value: 1, best: [], board})), winner: true}));
@@ -273,10 +273,10 @@ describe('a pot paid whole to the best of any board', () => {
         // No game of today's pays this pot; the timeline is held to what each part says. The pot's
         // first part is no board's share and its second is board 1's.
         const event: TableEvent = {
-            kind: 'win', id: '7:win', handNo: 7, uncontested: false, big: false, fresh: true, revealMs: 0, boards: 2,
+            kind: 'win', id: '7:win', handNo: 7, uncontested: false, big: false, fresh: true, revealMs: 0, parts: 2,
             pots: [
-                {pot: 0, board: 0, onBoard: null, amount: 100, winners: [{seat: 1, share: 100}]},
-                {pot: 0, board: 1, onBoard: 0, amount: 100, winners: [{seat: 2, share: 100}]},
+                {pot: 0, part: 0, onBoard: null, amount: 100, winners: [{seat: 1, share: 100}]},
+                {pot: 0, part: 1, onBoard: 0, amount: 100, winners: [{seat: 2, share: 100}]},
             ],
             totals: [{seat: 1, amount: 100}, {seat: 2, amount: 100}],
         };
@@ -298,6 +298,6 @@ describe('a pot paid whole to the best of any board', () => {
             const {at, dur, potsOut, splits, streams, counts} = scheduleBatch([e]).items[0];
             return {at, dur, potsOut, splits, streams, counts};
         };
-        for (const boards of [1, 3, 9]) expect(paid({...event, boards})).toEqual(paid(event));
+        for (const parts of [1, 3, 9]) expect(paid({...event, parts})).toEqual(paid(event));
     });
 });

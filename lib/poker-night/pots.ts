@@ -95,16 +95,16 @@ export const splitBoards = (amount: number, boards: number): number[] => {
     return Array.from({length: boards}, (_, k) => base + (k < odd ? 1 : 0));
 };
 
-// One part of a paid pot: `board` is its place in the pot, the first part 0 — a board only where the
+// One part of a paid pot: `part` is its place in the pot, the first part 0 — a board only where the
 // game's parts are its boards.
-export type PaidPart = {board: number; amount: number; winners: number[]; shares: number[]};
+export type PaidPart = {part: number; amount: number; winners: number[]; shares: number[]};
 
 // A paid pot part by part, from its amount and each part's winners (one list a part): the chips
 // each part holds and the shares of its winners — the server's own split, so a browser that is sent
 // only the winners works out the same chips.
 export const paidParts = (pot: {amount: number; winners: readonly (readonly number[])[]}): PaidPart[] => {
-    const parts = splitBoards(pot.amount, pot.winners.length);
-    return pot.winners.map((winners, board) => ({board, amount: parts[board], winners: [...winners], shares: splitPot(parts[board], winners)}));
+    const amounts = splitBoards(pot.amount, pot.winners.length);
+    return pot.winners.map((winners, part) => ({part, amount: amounts[part], winners: [...winners], shares: splitPot(amounts[part], winners)}));
 };
 
 // What a paid pot gave each seat over every part, in the order the seats first win a part.

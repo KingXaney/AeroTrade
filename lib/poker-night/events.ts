@@ -35,7 +35,7 @@ export type BetLine = {seat: number; amount: number};
 // flop: what a win names its winner's hand from); winner when any pot paid it.
 export type RevealedHand = {seat: number; cards: Card[]; best: Card[][]; values: (number | null)[]; parts: PartRead[]; winner: boolean};
 
-// One part of one pot as it pays out: pot 0 is the main pot, 1 the first side pot; `board` is the
+// One part of one pot as it pays out: pot 0 is the main pot, 1 the first side pot; `part` is the
 // part's place in its pot (pots.paidParts' — the first part 0), which is a board only where the
 // game's parts are its boards, so no reader takes it for one; the part's chips and each winner's
 // share. `onBoard` is the board the part is told by — its "Board 2:" line, the numeral its chips fly
@@ -43,7 +43,7 @@ export type RevealedHand = {seat: number; cards: Card[]; best: Card[][]; values:
 // its board, and every other part — on one board, the best of any board, a pot won without a
 // showdown — has null. Every part says it: an event cannot leave it out, so no reader ever works it
 // out from how many parts a pot has.
-export type PotPayout = {pot: number; board: number; onBoard: number | null; amount: number; winners: {seat: number; share: number}[]};
+export type PotPayout = {pot: number; part: number; onBoard: number | null; amount: number; winners: {seat: number; share: number}[]};
 
 // What a pot of this many big blinds or more wins counts as a big win (confetti).
 export const BIG_WIN_BIG_BLINDS = 40;
@@ -79,11 +79,11 @@ export type TableEvent =
     // The showdown: every board, every shown hand, the winners among them.
     | (Base & {kind: 'reveal'; boards: Card[][]; hands: RevealedHand[]; winners: number[]})
     // The pots paid out in the order the table pays them: side pots first, the main pot last, each
-    // part of a pot in turn (boards: how many parts a pot has — one for a pot paid whole, whatever
+    // part of a pot in turn (parts: how many parts a pot has — one for a pot paid whole, whatever
     // boards the hand ran; a count and no more: what a part is told by, the part says itself). totals
     // is what each winner took across them; uncontested when everyone else folded; revealMs, how long
     // the result shows before the next deal may come, which the pay-out keeps within.
-    | (Base & {kind: 'win'; pots: PotPayout[]; boards: number; totals: {seat: number; amount: number}[]; uncontested: boolean; big: boolean; fresh: boolean; revealMs: number})
+    | (Base & {kind: 'win'; pots: PotPayout[]; parts: number; totals: {seat: number; amount: number}[]; uncontested: boolean; big: boolean; fresh: boolean; revealMs: number})
     // A player on the clock.
     | (Base & {kind: 'turn'; seat: number; turn: number; mine: boolean})
     // A seat taken or given up.
@@ -239,18 +239,18 @@ const handEvents = (prevView: DiffableView, prevHand: HandView | null, next: Dif
         const pots = result.pots
             .flatMap((p, pot) => {
                 const paid = paidAs(hand.variant, hand.boards.length, p.winners.length);
-                return paidParts(p).map((part): PotPayout => ({
-                    pot, board: part.board, onBoard: namedBoard(paid, part.board), amount: part.amount,
-                    winners: part.winners.map((seat, j) => ({seat, share: part.shares[j]})),
+                return paidParts(p).map(({part, amount, winners: seats, shares}): PotPayout => ({
+                    pot, part, onBoard: namedBoard(paid, part), amount,
+                    winners: seats.map((seat, j) => ({seat, share: shares[j]})),
                 }));
             })
-            .sort((a, b) => b.pot - a.pot || a.board - b.board);
+            .sort((a, b) => b.pot - a.pot || a.part - b.part);
         const totals = new Map<number, number>();
         for (const pot of pots) for (const w of pot.winners) totals.set(w.seat, (totals.get(w.seat) ?? 0) + w.share);
         const bigBlind = opts.bigBlind ?? 0;
         const big = [...totals.entries()].some(([seat, amount]) => (bigBlind > 0 && amount >= BIG_WIN_BIG_BLINDS * bigBlind) || allInSeats.has(seat));
         out.push({
-            kind: 'win', id: id('win'), handNo: no, pots, boards: Math.max(1, ...result.pots.map((p) => p.winners.length)),
+            kind: 'win', id: id('win'), handNo: no, pots, parts: Math.max(1, ...result.pots.map((p) => p.winners.length)),
             totals: [...totals.entries()].map(([seat, amount]) => ({seat, amount})).sort((a, b) => a.seat - b.seat),
             uncontested: !result.showdown, big, fresh: next.serverNow - result.completedAt < result.revealMs, revealMs: result.revealMs,
         });
