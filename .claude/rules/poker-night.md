@@ -176,7 +176,9 @@ Part 1 of 4: the rest is `.claude/rules/poker-night-table.md`, `.claude/rules/po
   frozen shape grown too wide. That last check stays through every later version: version 1's shape
   takes what no step can mend (a run short of five cards, a board of two, a pot nobody won), and it
   alone refuses them. The view's version is its own number (`TableView.v`, still
-  2), so moving the state's reloads no open page. `migrateSummary` reads a PokerHand row written
+  2), so moving the state's reloads no open page — but for a request an instance of the older build
+  answers after the new build's first write to its table: to that build the 3 is newer, so it
+  answers reload and the page waits for its button. `migrateSummary` reads a PokerHand row written
   before version 2 as today's (`hands-store.readHand`/`readHands`); a row carries no version. The
   fixtures of versions 1 and 2 — what live tables held, their writers retired
   (`state-v1-corpus.json`, `state-v1-showdown.json`, `summary-v1.json`; `state-v2-corpus.json`,

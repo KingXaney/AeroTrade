@@ -25,7 +25,9 @@ Part 3 of 4: the rest is `.claude/rules/poker-night.md`, `.claude/rules/poker-ni
   `guideGames` puts the table's own first among them — `guideGameOf` of `variants.modeOf` at the
   table — after the rankings and ties in the drawer, which a player opens mid-game for the rankings;
   PLO's section draws its row's `example`, `PLO_EXAMPLE`, one hand on one board, the five that play lifted).
-  `hands-guide.test` holds every example to the evaluator. `components/poker-night/HandsGuide` draws it with no hooks, so the lobby's Hands
+  `hands-guide.test` holds every example to the evaluator, and the guide's games to the games the
+  forms offer (`lobby.GAME_CHOICES`), in their order: a game opened in `config.ENABLED` does not
+  pass without its section. `components/poker-night/HandsGuide` draws it with no hooks, so the lobby's Hands
   tab renders it on the server and `components/poker-night/HandsDrawer` at the table (the menu's
   Hands, the H key, any viewer). A game's anchor takes its scroll margin from the caller
   (`scrollMargin`): none in the lobby, where the page's scroll padding lands it under the bar; the

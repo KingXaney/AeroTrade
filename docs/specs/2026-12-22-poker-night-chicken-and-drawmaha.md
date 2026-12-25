@@ -1,7 +1,8 @@
 # Poker night: Chicken and Drawmaha
 
 Status: design approved by the owner on 2026-12-23. Built in three pull requests, in order:
-`feat/poker-groundwork` (nothing a player sees), `feat/poker-chicken`, `feat/poker-drawmaha`.
+`feat/poker-groundwork` (nothing a player sees; in, December 2026), `feat/poker-chicken` and
+`feat/poker-drawmaha` (both still to come).
 This page is the design; each pull request updates the line above as it lands, and the contracts
 that outlive the build move to `.claude/rules/` (the poker night files).
 
@@ -48,7 +49,7 @@ approved with the plan; the alternatives are kept here so a later change knows w
 | Drawmaha's extras | One board, no "one open" rule, no low variants, no bomb pots | — |
 | Awards and the ledger | Unchanged: a hand that paid a player anything counts as won | Count half-wins apart |
 | Stored format | A new state version with each change to what is stored: 3 with the groundwork, 4 with Drawmaha. An older deploy then answers "reload" and harms nothing | One version for both games (Drawmaha's stored shape fixed before it is built or measured), or none (an older deploy would close any table that had dealt a new game) |
-| Pages left open | The client protocol moves with each deploy that makes a game reachable: 3 with Chicken, 4 with Drawmaha, so an open table reloads once. The groundwork reloads nobody | — |
+| Pages left open | The client protocol moves with each deploy that makes a game reachable: 3 with Chicken, 4 with Drawmaha, so an open table reloads once. The groundwork moves neither and reloads nobody, with one exception at the switch: a request an instance of the old build answers after the new build's first write to that table finds a newer state and answers "reload", and that page waits for its Reload button | A build that reads version 3 and still writes 2, deployed first, would close that window. Not done: the window is the requests in flight as the deploy switches (longer only where the host keeps an open page on the build that served it), and what it costs is one press of Reload |
 
 ## The card arithmetic
 
@@ -87,9 +88,14 @@ a count outside the game's range becomes the nearest in it. (Both forms sent `bo
 every game but PLO, which would have refused Chicken from the start form and the host drawer
 while the one-tap button worked.)
 
-A source guard fails on a comparison of a game id (`=== 'plo'`) under `lib/poker-night` or
-`components/poker-night` outside `games.ts` and the tests. The tests keep their own literal table
-of each game, so what they check against stays independent of the code they check.
+A source guard reads `lib/poker-night` and `components/poker-night`, `games.ts` and the tests
+aside, and holds them from the other side: the ways to test an id have no end, so it lists the
+places one may be written at all — a property's value or key, the config's and the reader's own
+lists of ids, a type, a JSX attribute — and anything else fails, a comparison (`=== 'plo'`) and
+one game's row read by its id (`GAMES.plo`) alike. What it cannot see is said in its header: an
+id reached through a name that holds it, a count standing in for a game, the feature's files
+outside the two folders. The tests keep their own literal table of each game, so what they check
+against stays independent of the code they check.
 
 ### 2. A pot pays its parts, and a part is not always a board
 
@@ -245,19 +251,27 @@ and every reader of "whose turn" asks it.
 writer; state version 3 with the frozen version 2 schema and the `chicken` id, left out of
 `ENABLED`; the rules table, the board-count rule and the source guard; parts by kind through the
 pay-out and every reader of a result; the rename of `board` to `part`; and a new invariant, **a
-live hand always has something due** (a phase the clock does not name fails at the step that
-enters it).
+live hand always has something due, and the engine takes it** (a phase the clock does not name
+fails at the step that enters it; so does a step the clock names and the engine refuses). An
+independent review of the branch from five angles found no fault in what it does and asked for
+what was then added: each stored shape pinned whole, version 1's step held by expectation and a
+version 2 table taken through the store's own plan; tests on the result's readers where a
+one-line change had passed; the source guard turned round, so a game's id is written only as
+data; and the one thing here a player can meet, and only after a rollback: a table left on a
+game the build does not deal says so on the felt (Risks, 2).
 
 **2 — Chicken**: the game joins `ENABLED` with its engine tests (by-hand cases, the simulation,
 the budget, the leak scan); the board named in the banner, the sheet and the log, and the dock's
 mark; lobby, words, glossary, guide, the label rule, the reworded sentences and the name guard;
 protocol 3; a browser section; docs; a version 3 corpus.
 
-**3 — Drawmaha**: the heaviest table's bytes measured, then state version 4 and the summary's
-wider schema; five cards and the game joining `ENABLED`; the draw; the two halves; the
-on-the-clock helper and the draw picker; lobby, words, glossary, guide and protocol 4; a browser
-suite of its own; a phones pass (320, 375 and 390 px upright; 568 × 320 and 667 × 375 on their
-side); docs.
+**3 — Drawmaha**: the heaviest table's bytes measured — with the ledger at the thirty rows a
+room can hold, where `budget.test` builds fifteen today (thirty full rows put a state near
+20,000 bytes against the 16,000 the test holds; nothing enforces a size at run time) — then
+state version 4 and the summary's wider schema; five cards and the game joining `ENABLED`; the
+draw; the two halves; the on-the-clock helper and the draw picker; lobby, words, glossary, guide
+and protocol 4; a browser suite of its own; a phones pass (320, 375 and 390 px upright;
+568 × 320 and 667 × 375 on their side); docs.
 
 ## Checks
 
@@ -279,9 +293,16 @@ side); docs.
   history rows of every other player, with a draw driver, a planted leak it must find and a count
   above zero of scanned states that hold another seat's thrown card.
 - **The budgets** are measured on each game's heaviest table and are not raised.
+- **The stored format**: each version's shape is pinned whole, a committed file a shape, so a
+  shape the versions share cannot be edited in place unseen; version 1's step is held by
+  expectation; and a stored version 2 table is taken through the store's own plan — read, an
+  idle tick that writes nothing, a move written back as version 3.
 - **The browser**: Chicken started from the button, the form and the host drawer, a hand whose
   winner the suite works out itself from the stored cards, and a hand made on board 3 listed
   under board 3; a live table set back to version 2 that is stepped, written as 3 and played on;
+  a table left on a game the build does not deal, which says so on the felt — before its first
+  hand, between two hands and after one, on a phone and on a desktop — deals nothing, and plays
+  on once its host picks another;
   Drawmaha's five cards at each phone width, the picker by taps, by keys and with Peek on, the
   stage's box unchanged through a draw, "Drew 2" still there on the turn, the halves paid as
   computed, a hidden all-in run-out, a timeout standing pat, a recycled card forced by eight
@@ -291,15 +312,30 @@ side); docs.
 
 1. **A table that stops.** A phase the clock does not name, or an error thrown in a clock step,
    leaves a table dead until it idles out. The "something is always due" invariant fails at the
-   step that enters such a phase; the draw's three ways in and its timeout are each tested.
+   step that enters such a phase, and applies the step the clock names, so one the engine
+   refuses or throws on fails there too; the draw's three ways in and its timeout are each
+   tested.
 2. **Rollbacks.** Rolling back the groundwork or Drawmaha leaves every table written since on
    "reload" until the fix ships — harmed by nothing, but unplayable — and history rows of
-   Drawmaha hands unread. A bad Drawmaha deploy is fixed forward, not rolled back.
+   Drawmaha hands unread. Its host cannot close such a table meanwhile either (the older build
+   answers "reload" before any write), so it keeps its place under the host's limit of three open
+   tables for up to twelve hours after its last write. A bad Drawmaha deploy is fixed forward,
+   not rolled back. Rolling back Chicken moves no state version: open pages reload once (the
+   protocol goes back) and every table stays readable. A hand of it in play is played out and
+   paid as the game pays (the groundwork reads a pot's one part), and a table still set to it
+   then waits between hands with its config intact until its host picks a game that build
+   deals. The felt says why, in the sentence the host's Save gives: "That game is not open at
+   this table yet.", in place of the next deal's countdown. After a hand that sentence is the
+   line under the result, wrapped where a phone leaves it no other room; a small phone at a full
+   table can still have no place for it (`.claude/rules/poker-night-games.md` has the figures),
+   and there the top bar names the game and the host's drawer says the sentence.
 3. **Phones.** The ten's index, the dock's draw row and the two-half banner are settled on paper
    from the stylesheet's numbers; the phones pass measures them. If a strip of 10 px proves
    unreadable the fallback is a wider hand with the floors re-measured.
-4. **The deploy.** Version 3 re-reads every open table. The version 2 fixtures and the browser
-   check exist to make that boring.
+4. **The deploy.** Version 3 re-reads every open table. The version 2 fixtures, the pinned
+   shapes and the browser check exist to make that boring. What a player can still meet is the
+   exception under Decisions (Pages left open): a request the old build answers after the new
+   build's first write to its table is told to reload. Deploy while few tables are in play.
 
 ## Not built
 
