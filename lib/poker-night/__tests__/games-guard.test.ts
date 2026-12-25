@@ -5,11 +5,14 @@
 //
 // This guard reads that source — every .ts and .tsx but the table itself and the tests — as the
 // compiler parses it, and holds it from the other side: the ways to test an id have no end, so it
-// lists the places one may be written at all. An id (a string of config.VARIANTS, written as a
-// string or as a template with nothing put into it) may stand only as data:
+// lists the places one may be written at all. An id is a string of config.VARIANTS, written as a
+// string or as a template with nothing put into it — or as the name a row is read by: the `plo` of
+// `GAMES.plo` is the `'plo'` of `GAMES['plo']`, and no verdict turns on which of the two was
+// written. It may stand only as data:
 //
 // (a) the value or the key of a property in an object written out (`variant: 'holdem'`,
-//     `{plo: …}`, `'triple-t': …`);
+//     `{plo: …}`, `'triple-t': …`), a method's key and an accessor's with them
+//     (`'triple-t'() {…}`): a key is a key, bare or in quotes;
 // (b) an element of one of the lists of ids there are, each told by its file and the name it is
 //     declared under — config.ts's VARIANTS and ENABLED (its `variants`), migrate.ts's frozen
 //     GAMES_V<n>;
@@ -17,15 +20,20 @@
 // (d) the value of a JSX attribute (`data-quick-start="holdem"`).
 //
 // Every other id is a finding, named by what is done with it where that can be told — compared
-// (===, !==, ==, !=), written as a `case`, asked of includes, indexOf, lastIndexOf, has or get, in
-// a list, a Set or a Map written out in front of one of those, in the test of an `if` or a ternary
-// — and otherwise 'an id outside data': a constant (`const PLO = 'plo'`), what a helper is handed
-// (`isGame(variant, 'plo')`), a default, a fallback (`ok ? value : 'holdem'`), a list or a Set of
-// one's own.
+// (===, !==, ==, !=, <, <=, >, >=), written as a `case`, asked of includes, indexOf, lastIndexOf,
+// has or get, in a list, a Set or a Map written out in front of one of those, in the test of an
+// `if` or a ternary — and otherwise 'an id outside data': a constant (`const PLO = 'plo'`), what a
+// helper is handed (`isGame(variant, 'plo')`), a default, a fallback (`ok ? value : 'holdem'`), a
+// list or a Set of one's own. One game's row of any table — the rules', a card count's, the
+// words' — read by its id is a finding wherever it is read, dotted or in brackets, since the name
+// a row is read by is never data: compared ('one game's row compared',
+// `hole.length >= GAMES.plo.dealt`), a case, a switch's subject, in a list before includes, kept
+// under a name (`const FOUR = HOLE_CARDS.plo`), handed on (`Object.is(rules, GAMES.plo)`), or
+// drawn (`{MODE_COPY.short.plo}`: the games are drawn by going through their list, each one's
+// words read as `MODE_COPY.short[variant]`).
 //
-// Four more are findings, though the id in them stands where it may or is no string at all:
+// Three more are findings, though the id in them stands where it may or is not written at all:
 //
-// - one game's row read by a dotted name in a comparison or a case (`GAMES.plo.dealt === n`);
 // - an object keyed by ids read where it is written, in place of a table with a name: indexed
 //   (`({plo: 3})[variant] ?? 1`), asked with `in`, or its keys, values or entries taken
 //   (`Object.keys({plo: 1})`) — the shape by which a new game falls silently into another's branch;
@@ -35,21 +43,29 @@
 //   compile without its entry (a tally a game is a Map).
 //
 // A finding is mended by reading the table, or a constant of the config: there is no list of
-// exceptions. The guard reads where an id is written as a string, in two folders, and not what a
-// name holds, so four things are past it and review's to hold:
+// exceptions. The guard reads spelling, and cannot tell a game's id from another word spelt the
+// same: an emote called `chicken` is a finding wherever a game's id would be
+// (`emote === 'chicken'`, `EMOTES.chicken`), and so is an id in a schema of one's own
+// (`z.literal('holdem')`). The schema reads a constant of the config, and the other word is spelt
+// another way. It reads where an id is written, in two folders, and not what a name holds, so four
+// things are past it and review's to hold:
 //
-// - an id that reaches a test from where it stands as data, or with no string of its own: through
-//   a name that holds it (`variant !== DEFAULT_CONFIG.variant`, `V.PLO` of an object, a named
+// - an id that reaches a test from where it stands as data, or without being written: through a
+//   name that holds it (`variant !== DEFAULT_CONFIG.variant`, `V.PLO` of an object, a named
 //   table's lookup with a fallback unless it is typed as above, a named list of rows searched with
-//   a callback, `GUIDE_GAMES.find((game) => game.id === variant)`); handed on as data (a table to a
-//   helper, an id to a component as an attribute); read back off the object it is written in
-//   (`[{id: 'plo'}].some((game) => game.id === variant)`); by its place in a list (`VARIANTS[1]`);
-//   one game's row or number by a dotted name, or under a name of its own, outside a comparison
-//   or a case (`const FOUR = HOLE_CARDS.plo`, `Object.is(rules, GAMES.plo)`);
-// - a count standing in for a game: `hole.length === 3`, `boards > 1 ? 4 : 2`,
-//   `GAMES[variant].dealt === 3`;
+//   a callback, `GUIDE_GAMES.find((game) => game.id === variant)`, a list in migrate.ts under a
+//   version's name that no version froze); handed on as data (an id to a component as an
+//   attribute; a table to a helper, into a spread, or taken apart where it is written); read back
+//   off the object it is written in (`[{id: 'plo'}].some((game) => game.id === variant)`); by its
+//   place in a list (`VARIANTS[1]`); one game's row taken apart under a name of its own
+//   (`const {plo} = GAMES`);
+// - a count standing in for a game (`hole.length === 3`, `boards > 1 ? 4 : 2`,
+//   `GAMES[variant].dealt === 3`), or the name it is shown by (`MODE_COPY.short[variant] === 'PLO'`);
 // - a part of an id, or its spelling: `variant.startsWith('triple')`, `variant[0] === 'p'`,
-//   `variant.length === 3`, `'pl' + 'o'`, a string that holds several ids, split or searched;
+//   `variant.length === 3`, its order against another string (`variant > 'p'`), `'pl' + 'o'`, a
+//   pattern of a part (`/^pl.$/`), other letters (`variant.toUpperCase() === 'PLO'`, `/^PLO$/i`),
+//   a longer string that holds one (a key joined of a game and a count, `'plo-3'`; several ids in
+//   one string, split or searched), a pattern not written where RegExp is called;
 // - everything outside the two folders: the feature's words (lib/learn/copy/poker-night.ts), its
 //   routes and pages under app/ and its server action.
 //
@@ -108,13 +124,18 @@ const bare = (node: ts.Expression): ts.Expression => {
 };
 
 const isText = (node: ts.Node): node is ts.StringLiteral | ts.NoSubstitutionTemplateLiteral => ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node);
+// An id written as a string...
 const isId = (node: ts.Node): boolean => isText(node) && IDS.has(node.text);
+// ...and one written as the name a row is read by: the `plo` of TABLE.plo, which is TABLE['plo'] in
+// another spelling. It stands in no place of data, so wherever it is read it is a finding.
+const isRowName = (node: ts.Node): boolean =>
+    ts.isIdentifier(node) && IDS.has(node.text) && ts.isPropertyAccessExpression(node.parent) && node.parent.name === node;
 
-// Every id written inside a node.
+// Every id written inside a node, either way.
 const idsIn = (node: ts.Node): ts.Node[] => {
     const out: ts.Node[] = [];
     const visit = (inner: ts.Node): void => {
-        if (isId(inner)) out.push(inner);
+        if (isId(inner) || isRowName(inner)) out.push(inner);
         ts.forEachChild(inner, visit);
     };
     visit(node);
@@ -171,6 +192,7 @@ type Place = 'property' | 'list' | 'type' | 'attribute';
 // Where an id stands when it stands as data — a property's value or key, one of the file's lists
 // of ids, a type, a JSX attribute's value — and null anywhere else. The value, the element and the
 // attribute are the id itself, under its brackets and casts: one branch of a ternary there is not.
+// The name a row is read by has no such place: what holds it is the read.
 const placeOf = (id: ts.Node, lists: ReadonlySet<ts.Node>): Place | null => {
     for (let up = id.parent; up !== undefined; up = up.parent) {
         // An expression given type arguments is an expression; what is inside the arguments is not.
@@ -180,23 +202,30 @@ const placeOf = (id: ts.Node, lists: ReadonlySet<ts.Node>): Place | null => {
     while (isWrap(holder)) holder = holder.parent;
     if (ts.isComputedPropertyName(holder)) holder = holder.parent;
     if (ts.isPropertyAssignment(holder)) return 'property';
+    // A method's key and an accessor's, in an object written out, are keys like a property's:
+    // nothing else of a method holds a string directly (a default is its parameter's).
+    if ((ts.isMethodDeclaration(holder) || ts.isAccessor(holder)) && ts.isObjectLiteralExpression(holder.parent)) return 'property';
     if (ts.isJsxExpression(holder)) holder = holder.parent;
     if (ts.isJsxAttribute(holder)) return 'attribute';
     if (ts.isArrayLiteralExpression(holder) && lists.has(holder)) return 'list';
     return null;
 };
 
-// One game's row read by its id — TABLE['plo'], TABLE.plo — or anything read off it.
+// One game's row read by its id — TABLE['plo'], TABLE.plo — or anything read off it: compared or
+// written as a case, the finding is named for the row.
 const isRowRead = (node: ts.Expression): boolean => {
     const inner = bare(node);
     if (ts.isElementAccessExpression(inner)) return isId(bare(inner.argumentExpression)) || isRowRead(inner.expression);
-    if (ts.isPropertyAccessExpression(inner)) return IDS.has(inner.name.text) || isRowRead(inner.expression);
+    if (ts.isPropertyAccessExpression(inner)) return isRowName(inner.name) || isRowRead(inner.expression);
     return false;
 };
 
-const EQUALITY = new Set([
+// A comparison: an equality or an ordering.
+const COMPARED = new Set([
     ts.SyntaxKind.EqualsEqualsEqualsToken, ts.SyntaxKind.ExclamationEqualsEqualsToken,
     ts.SyntaxKind.EqualsEqualsToken, ts.SyntaxKind.ExclamationEqualsToken,
+    ts.SyntaxKind.LessThanToken, ts.SyntaxKind.LessThanEqualsToken,
+    ts.SyntaxKind.GreaterThanToken, ts.SyntaxKind.GreaterThanEqualsToken,
 ]);
 const MEMBERSHIP = new Set(['includes', 'indexOf', 'lastIndexOf', 'has', 'get']);
 
@@ -209,15 +238,17 @@ const isIdList = (node: ts.Expression): boolean => {
     return false;
 };
 
-// An object written out with a game's id among its keys: a table keyed by ids.
+// An object written out with a game's id among its keys: a table keyed by ids, under the brackets,
+// the casts and Object.freeze round it.
 const idTable = (node: ts.Expression): ts.ObjectLiteralExpression | null => {
-    const inner = bare(node);
+    const inner = given(node);
     if (!ts.isObjectLiteralExpression(inner)) return null;
     return inner.properties.some((property) => property.name !== undefined && IDS.has(keyText(property.name) ?? '')) ? inner : null;
 };
 
 // The table a node reads where it is written: one indexed or dotted into, asked with `in`, or
-// handed to Object.keys, values, entries or hasOwn. (Object.freeze keeps a table; it reads none.)
+// handed to Object.keys, values, entries or hasOwn. (Object.freeze keeps a table and reads none: a
+// frozen table under a name is data, and one read where it is frozen is read where it is written.)
 const LISTING = new Set(['keys', 'values', 'entries', 'hasOwn']);
 const tableReadAt = (node: ts.Node): ts.ObjectLiteralExpression | null => {
     if (ts.isElementAccessExpression(node) || ts.isPropertyAccessExpression(node)) return idTable(node.expression);
@@ -283,8 +314,8 @@ const idTests = (text: string, file = 'sample.tsx'): Found[] => {
     const outside = (node: ts.Node): ts.Node[] => idsIn(node).filter((id) => placeOf(id, lists) === null);
     const found: Found[] = [];
     const counted = new Set<number>();
-    // A finding at `node`, once: it counts the ids inside it — or, where it is about no id's own
-    // string (a row read by a dotted name, a table, a pattern, a type), whatever `marks` names.
+    // A finding at `node`, once: it counts the ids inside it — or, where it is about no id written
+    // outside data (a table, a pattern, a type), whatever `marks` names.
     const report = (node: ts.Node, what: string, marks: readonly ts.Node[] = idsIn(node)): void => {
         const starts = (marks.length > 0 ? marks : [node]).map((at) => at.getStart(source));
         if (starts.every((start) => counted.has(start))) return;
@@ -300,7 +331,7 @@ const idTests = (text: string, file = 'sample.tsx'): Found[] => {
         walk(source);
     };
     each((node) => {
-        if (ts.isBinaryExpression(node) && EQUALITY.has(node.operatorToken.kind)) {
+        if (ts.isBinaryExpression(node) && COMPARED.has(node.operatorToken.kind)) {
             for (const side of [node.left, node.right]) {
                 if (isId(bare(side))) report(bare(side), 'an id compared');
                 else if (isRowRead(side)) report(side, 'one game\'s row compared');
@@ -354,10 +385,10 @@ describe('the matcher', () => {
             ['const boards = (variant as string) === (\'plo\' as string) ? config.boards : 1;', 'an id compared'],
             ['const block = <div>{game.id === \'plo\' && <PloExample/>}</div>;', 'an id compared'],
             ['const limit = (v: Variant): BettingLimit => (v === `plo` ? \'pot-limit\' : \'no-limit\');', 'an id compared'],
+            ['const later = variant > \'plo\';', 'an id compared'],
             ['const pending = p.hole.length === HOLE_CARDS[\'triple-t\'];', 'one game\'s row compared'],
-            ['const four = GAMES.plo.dealt === hole.length;', 'one game\'s row compared'],
+            ['if (HOLE_CARDS[\'triple-t\'] < hole.length) more();', 'one game\'s row compared'],
             ['switch (config.variant) { case \'holdem\': return 2; default: return 4; }', 'an id as a case'],
-            ['switch (cards) { case GAMES.plo.dealt: return 4; default: return 2; }', 'an id as a case'],
             ['const pot = [\'plo\', \'chicken\'].includes(variant);', 'a list of ids before includes'],
             ['const at = ([\'plo\'] as readonly string[]).indexOf(variant);', 'a list of ids before indexOf'],
             ['const at = [\'plo\', \'chicken\'].lastIndexOf(variant);', 'a list of ids before lastIndexOf'],
@@ -374,6 +405,49 @@ describe('the matcher', () => {
             ['if (isGame(variant, \'chicken\')) deal();', 'an id in an if\'s test'],
         ];
         for (const [line, ...what] of caught) expect(whats(line), line).toEqual(what);
+    });
+
+    it('catches one game\'s row read by its id wherever it is read, dotted as in brackets', () => {
+        const caught: Sample[] = [
+            // Compared, by an equality or an ordering, and written as a case.
+            ['const four = GAMES.plo.dealt === hole.length;', 'one game\'s row compared'],
+            ['const four = hole.length >= GAMES.plo.dealt;', 'one game\'s row compared'],
+            ['if (hole.length >= GAMES.plo.dealt) four();', 'one game\'s row compared'],
+            ['const more = hole.length > HOLE_CARDS.holdem;', 'one game\'s row compared'],
+            ['const n = hole.length < HOLE_CARDS.chicken ? 2 : 4;', 'one game\'s row compared'],
+            ['const few = hole.length <= GAMES.holdem.dealt;', 'one game\'s row compared'],
+            ['switch (cards) { case GAMES.plo.dealt: return 4; default: return 2; }', 'an id as a case'],
+            // Inside the test of an `if` or a ternary.
+            ['if (isFour(hole, GAMES.plo.dealt)) four();', 'an id in an if\'s test'],
+            ['const cards = sameRules(rules, GAMES.chicken) ? 4 : 2;', 'an id in a ternary\'s test'],
+            // And anywhere else: a switch's subject, a list before includes and what includes is
+            // asked, a name of its own, what a helper or a component is handed, a property's value
+            // (the name a row is read by is no value: what stands there is the read), a sum, a write.
+            ['switch (GAMES.plo.limit) { case limit: return 1; default: return 0; }', OUTSIDE],
+            ['const four = [GAMES.plo.dealt, GAMES.chicken.dealt].includes(hole.length);', OUTSIDE, OUTSIDE],
+            ['const four = counts.includes(GAMES.plo.dealt);', OUTSIDE],
+            ['const FOUR = HOLE_CARDS.plo; const four = hole.length === FOUR;', OUTSIDE],
+            ['const pot = Object.is(rules, GAMES.plo);', OUTSIDE],
+            ['const cap = sameRules(rules, GAMES.plo) && pot;', OUTSIDE],
+            ['const table = <Table rules={GAMES.plo}/>;', OUTSIDE],
+            ['const table = {rules: GAMES.plo, seats: 6};', OUTSIDE],
+            ['const three = GAMES?.chicken?.boards.max;', OUTSIDE],
+            ['const none = hole.length - GAMES.plo.dealt === 0;', OUTSIDE],
+            ['tally.plo += 1;', OUTSIDE],
+            ['const boards = ({plo: 3}).plo;', IN_PLACE, OUTSIDE],
+            // Any table's row: one game's words, written out by hand where the list of games is drawn.
+            ['const option = <option value="plo">{MODE_COPY.short.plo}</option>;', OUTSIDE],
+            ['const name = HANDS_COPY.games.holdem.name;', OUTSIDE],
+        ];
+        // The same read in brackets writes the id as a string: one verdict, under one name.
+        const inBrackets = (line: string): string =>
+            line.replace(/(\?\.|\.)(holdem|plo|chicken)\b/g, (_, dot: string, id: string) => `${dot === '?.' ? dot : ''}['${id}']`);
+        for (const [dotted, ...what] of caught) {
+            expect(inBrackets(dotted), dotted).not.toBe(dotted);
+            expect(whats(dotted), dotted).toEqual(what);
+            expect(whats(inBrackets(dotted)), inBrackets(dotted)).toEqual(what);
+        }
+        expect(inBrackets('const three = GAMES?.chicken?.boards.max;')).toBe('const three = GAMES?.[\'chicken\']?.boards.max;');
     });
 
     it('catches every id that is not data: a name, a list or a Set of one\'s own, what a helper is handed, a default, a fallback', () => {
@@ -414,8 +488,29 @@ describe('the matcher', () => {
             ['const config = {...DEFAULT_CONFIG, variant: pot ? \'plo\' : \'holdem\'};', OUTSIDE, OUTSIDE],
             ['const table = <Table game={pot ? \'plo\' : \'holdem\'}/>;', OUTSIDE, OUTSIDE],
             ['const four = HOLE_CARDS[\'plo\'];', OUTSIDE],
+            // A row taken apart by its id in quotes: a string like any other.
+            ['const {\'triple-t\': three} = HOLE_CARDS;', OUTSIDE],
+            // What a method takes is no key of it, and a class is no object written out.
+            ['const DEAL = {\'triple-t\'(variant: Variant = \'holdem\') { return 3; }};', OUTSIDE],
+            ['class Deal { \'triple-t\'() { return 3; } }', OUTSIDE],
         ];
         for (const [line, ...what] of caught) expect(whats(line), line).toEqual(what);
+    });
+
+    it('reads spelling: a word that only happens to be an id is one, and so is an id in a schema of one\'s own', () => {
+        const caught: Sample[] = [
+            // Another word spelt as a game's id: an emote, a sound.
+            ['const cluck = emote === \'chicken\';', 'an id compared'],
+            ['const sound = useSound(\'chicken\');', OUTSIDE],
+            ['const EMOTES = [\'thumbs-up\', \'chicken\', \'fire\'] as const;', OUTSIDE],
+            ['const glyph = EMOTES.chicken;', OUTSIDE],
+            // A schema written out is a list of one's own: the config's are built from its lists.
+            ['const one = z.object({variant: z.literal(\'holdem\')});', OUTSIDE],
+            ['const one = z.object({variant: z.enum([\'holdem\', \'plo\'])});', OUTSIDE, OUTSIDE],
+        ];
+        for (const [line, ...what] of caught) expect(whats(line), line).toEqual(what);
+        // As a key of a table with a name it is data, as a game's is.
+        expect(idTests('const EMOTES = {chicken: 0x1f414, fire: 0x1f525}; const glyph = EMOTES[id];')).toEqual([]);
     });
 
     it('catches a table of ids read in place, an id in a pattern and a table that may leave a game out', () => {
@@ -429,6 +524,8 @@ describe('the matcher', () => {
             ['const pot = Object.keys({plo: 1, chicken: 1}).includes(variant);', IN_PLACE],
             ['const pot = Object.hasOwn({plo: 1, chicken: 1}, variant);', IN_PLACE],
             ['const pot = ({plo: 1, chicken: 1}).hasOwnProperty(variant);', IN_PLACE],
+            ['const boards = Object.freeze({plo: 3, chicken: 3} as Record<string, number>)[variant] ?? 1;', IN_PLACE],
+            ['const pot = variant in Object.freeze({plo: 1, chicken: 1});', IN_PLACE],
             // A regular expression that spells an id out.
             ['if (/^plo$/.test(variant)) cap();', PATTERN],
             ['const pot = /^(plo|chicken)$/.test(variant);', PATTERN],
@@ -459,14 +556,19 @@ describe('the matcher', () => {
             'const start = () => createPokerNight({config: {variant: \'plo\'}});',
             'const table = <Table config={{...config, variant: \'plo\'}}/>;',
             'export const FROZEN = Object.freeze({holdem: 2, plo: 4, \'triple-t\': 3});',
+            'const DEAL = {holdem() { return 2; }, \'triple-t\'() { return 3; }};',
+            'const T = {get \'triple-t\'() { return 3; }};',
+            'const DEAL = {[\'triple-t\']() { return 3; }, set [`plo`](cards: number) { keep(cards); }};',
             // (c) inside a type.
             'const LABEL: Record<Exclude<Variant, \'holdem\'>, string> = {plo: \'a\', \'triple-t\': \'b\', chicken: \'c\'};',
             'type PotGame = Extract<Variant, \'plo\' | \'chicken\'>;',
             'const isOther = (variant: Variant): variant is Exclude<Variant, \'holdem\'> => OTHERS.includes(variant);',
             'type Dealt = (typeof GAMES)[\'triple-t\'][\'dealt\'];',
+            'type Omaha = typeof GAMES.plo;',
             // (d) the value of a JSX attribute.
             'const button = <ActionButton data-quick-start="holdem" variant="strong"/>;',
             'const button = <ActionButton data-quick-start={\'plo\'}/>;',
+            'const options = GAME_CHOICES.map((variant) => <option key={variant} value={variant}>{MODE_COPY.short[variant]}</option>);',
             // And what never was an id: a property read, a word in a sentence, a comment, a pattern
             // that holds an id inside a longer word, a table keyed by something else.
             'const variantOf = (value: unknown): Variant => ((VARIANTS as readonly unknown[]).includes(value) ? value as Variant : DEFAULT_CONFIG.variant);',
@@ -485,6 +587,25 @@ describe('the matcher', () => {
             'const label = ({fold: \'Folded\', check: \'Checked\'} as Record<string, string>)[kind] ?? kind;',
         ];
         for (const line of allowed) expect(idTests(line), line).toEqual([]);
+    });
+
+    it('allows a key of an object written out bare or in quotes: a property\'s, a method\'s, an accessor\'s', () => {
+        const keyed = [
+            'const DEAL = {holdem: () => 2, plo: () => 4, chicken: () => 4};',
+            'const DEAL = {holdem() { return 2; }, plo() { return 4; }};',
+            'const DEAL = {get holdem() { return 2; }, set plo(cards: number) { keep(cards); }};',
+            'const DEAL = {async *chicken() { yield 4; }};',
+        ];
+        const inQuotes = (line: string): string => line.replace(/\b(holdem|plo|chicken)\b/g, '\'$1\'');
+        for (const line of keyed) {
+            expect(inQuotes(line), line).not.toBe(line);
+            // Bare, a key is no string and the walk passes it by; in quotes it is an id the walk
+            // counts, as a property's. Neither is a finding.
+            expect(idPlaces(line), line).toEqual([]);
+            expect(idTests(line), line).toEqual([]);
+            expect(new Set(idPlaces(inQuotes(line))), inQuotes(line)).toEqual(new Set(['property']));
+            expect(idTests(inQuotes(line)), inQuotes(line)).toEqual([]);
+        }
     });
 
     it('allows a list of ids only where one is declared: the file and the name tell it', () => {
@@ -515,42 +636,61 @@ describe('the matcher', () => {
         const past = [
             // An id that reaches a test through a name that holds it as data.
             'const others = GAME_CHOICES.filter((variant): variant is Exclude<Variant, \'holdem\'> => variant !== DEFAULT_CONFIG.variant);',
+            'const others = GAME_CHOICES.filter((variant) => variant !== DEFAULT_CONFIG.variant);',
             'const V = {PLO: \'plo\', CHICKEN: \'chicken\'} as const; const pot = variant === V.PLO;',
             'const MOST = {plo: 3, chicken: 3} as Record<string, number>; const boards = MOST[variant] ?? 1;',
             'const LIMITS: {[K in Variant]?: string} = {plo: \'pot-limit\'}; const limit = LIMITS[variant] ?? \'no-limit\';',
             'const here = GUIDE_GAMES.find((game) => game.id === variant);',
-            // Handed on as data: a table to a helper, an id to a component as an attribute.
-            'const boards = pick(variant, {plo: 3, chicken: 3}) ?? 1;',
+            // Handed on as data: an id to a component as an attribute; a table to a helper, into a
+            // spread, or taken apart where it is written.
             'const cap = <Only game="plo" now={variant}><PotCap/></Only>;',
+            'const boards = pick(variant, {plo: 3, chicken: 3}) ?? 1;',
+            'const boards = ({...{plo: 3, chicken: 3}} as Record<string, number>)[variant] ?? 1;',
+            'const {[variant]: boards = 1} = {plo: 3, chicken: 3} as Record<string, number>;',
             // Read back off the object it is written in.
             'const pot = [{id: \'plo\'}, {id: \'chicken\'}].some((game) => game.id === variant);',
             'const pot = Object.values({PLO: \'plo\', CHICKEN: \'chicken\'}).includes(variant);',
             // By its place in a list.
             'const pot = variant === VARIANTS[1];',
             'const pot = [VARIANTS[1], VARIANTS[3]].includes(variant);',
-            // One game's row or number by a dotted name, or under a name of its own, outside a
-            // comparison or a case.
-            'const FOUR = HOLE_CARDS.plo; const four = hole.length === FOUR;',
+            // One game's row taken apart under a name of its own.
             'const {plo} = GAMES; const four = rules === plo;',
-            'const pot = Object.is(rules, GAMES.plo);',
-            // A count standing in for a game.
+            'const {plo: four} = HOLE_CARDS; const omaha = hole.length === four;',
+            // A count standing in for a game, or the name it is shown by.
             'const tripleT = hole.length === 3;',
             'const omaha = hole.length === 4;',
+            'const plo = boards.length > 1;',
             'const size = boards > 1 ? 4 : 2;',
             'const throwAway = GAMES[variant].dealt === 3;',
+            'const chicken = GAMES[variant].boards.min === 3;',
             'const chicken = GAMES[variant].parts[0] === \'any-board\' && GAMES[variant].boards.max === 3;',
-            // A part of an id, or its spelling.
-            'const tripleT = variant.startsWith(\'triple\') ? 3 : 2;',
+            'const pot = MODE_COPY.short[variant] === \'PLO\';',
+            // A part of an id, or its spelling: its start, a letter, its length, its order, strings
+            // joined, a pattern that spells no id out, other letters.
+            'const pot = variant.startsWith(\'triple\') ? 3 : 2;',
             'if (variant.startsWith(\'hold\')) deal(2);',
             'const pot = variant[0] === \'p\';',
             'const pot = variant.length === 3;',
             'const pot = variant > \'p\' && variant < \'q\';',
-            'const pot = \'plo chicken\'.split(\' \').includes(variant);',
-            'const pot = \'plo|chicken\'.includes(variant);',
             'const pot = variant === \'pl\' + \'o\';',
             'const pot = /^pl.$/.test(variant);',
+            'const pot = variant.toUpperCase() === \'PLO\';',
+            'const pot = /^PLO$/i.test(variant);',
+            // A longer string that holds one: several ids split or searched, a key joined of a game
+            // and a count.
+            'const pot = \'plo chicken\'.split(\' \').includes(variant);',
+            'const pot = \'plo|chicken\'.includes(variant);',
+            'const three = `${variant}-${boards}` === \'plo-3\';',
+            'const LABEL: Record<string, string> = {\'plo-2\': \'two\', \'plo-3\': \'three\'}; const label = LABEL[`${variant}-${boards}`] ?? \'\';',
+            'const label = ({\'plo-2\': \'two\', \'plo-3\': \'three\'} as Record<string, string>)[`${variant}-${boards}`] ?? \'\';',
+            // A pattern not written where RegExp is called.
+            'const pot = new RegExp(String.raw`^plo$`).test(variant);',
+            'const pot = new RegExp([\'^pl\', \'o$\'].join(\'\')).test(variant);',
         ];
         for (const line of past) expect(idTests(line), line).toEqual([]);
+        // A list in migrate.ts under a version's name is one of the lists there are: whether a
+        // version froze it is past the guard.
+        expect(idTests('const GAMES_V9 = [\'plo\', \'chicken\'] as const; const pot = (GAMES_V9 as readonly string[]).includes(variant);', MIGRATE)).toEqual([]);
         // And everything outside the two folders, which the guard does not read at all: the
         // feature's words, its server action, its routes and its pages.
         for (const outside of ['lib/learn/copy/poker-night.ts', 'lib/actions/poker-night.actions.ts', 'app/api/poker-night', 'app/(play)/play', 'app/(root)/poker-night']) {
@@ -567,14 +707,17 @@ describe('the matcher', () => {
             'const game = {variant: \'chicken\'};',
             'if (game.variant !== \'holdem\' && [\'plo\'].includes(game.variant)) deal();',
             'const fallen = stored ?? \'holdem\';',
+            'if (hole.length >= GAMES.plo.dealt && isFour(hole, HOLE_CARDS.plo)) four();',
         ].join('\n');
         expect(idTests(sample, 'sample.ts')).toEqual([
             {line: 2, what: 'an id compared', code: '(v === \'plo\' ? \'pot-limit\' : \'no-limit\');'},
             {line: 5, what: 'an id compared', code: 'if (game.variant !== \'holdem\' && [\'plo\'].includes(game.variant)) deal();'},
             {line: 5, what: 'a list of ids before includes', code: 'if (game.variant !== \'holdem\' && [\'plo\'].includes(game.variant)) deal();'},
             {line: 6, what: OUTSIDE, code: 'const fallen = stored ?? \'holdem\';'},
+            {line: 7, what: 'one game\'s row compared', code: 'if (hole.length >= GAMES.plo.dealt && isFour(hole, HOLE_CARDS.plo)) four();'},
+            {line: 7, what: 'an id in an if\'s test', code: 'if (hole.length >= GAMES.plo.dealt && isFour(hole, HOLE_CARDS.plo)) four();'},
         ]);
-        expect(idPlaces(sample, 'sample.ts')).toEqual(['outside', 'property', 'outside', 'outside', 'outside']);
+        expect(idPlaces(sample, 'sample.ts')).toEqual(['outside', 'property', 'outside', 'outside', 'outside', 'outside', 'outside']);
     });
 });
 
@@ -609,7 +752,8 @@ describe('poker night\'s source', () => {
 
     it('declares each list of ids where the guard looks for it, and each holds ids alone', () => {
         // Found by file and name: a list renamed or moved fails here by name, where the ids it
-        // holds would otherwise only read as so many ids outside data.
+        // holds would otherwise only read as so many ids outside data. (A list of ids in any other
+        // file, or under any other name, is held by the walk below: its ids are outside data.)
         expect(listsIn(CONFIG)).toEqual([{name: 'VARIANTS', ids: [...VARIANTS]}, {name: 'ENABLED', ids: [...ENABLED.variants]}]);
         const frozen = listsIn(MIGRATE);
         // Version 2's games, frozen: the three it had.
@@ -618,12 +762,12 @@ describe('poker night\'s source', () => {
             expect(files, known.file).toContain(known.file);
             expect(listsIn(known.file).some(({name}) => known.name.test(name)), `${known.file} ${known.name}`).toBe(true);
         }
+        // Each element is an id written out: a list built from another (`[...GAMES_V2, 'chicken']`)
+        // fails here, since a frozen version names its games itself.
         for (const {name, ids} of [...listsIn(CONFIG), ...frozen]) {
             expect(ids.length, name).toBeGreaterThan(0);
             for (const id of ids) expect(IDS.has(id), `${name}: ${id}`).toBe(true);
         }
-        // No other file has one, whatever it names its lists.
-        for (const file of files) if (file !== CONFIG && file !== MIGRATE) expect(listsIn(file), file).toEqual([]);
     });
 
     it('sees the ids there are, by where each stands: a walk that found none could not pass', () => {
@@ -631,7 +775,8 @@ describe('poker night\'s source', () => {
         const count = (place: Place | 'outside'): number => places.filter((found) => found === place).length;
         // Today: ten in the lists (VARIANTS' four, ENABLED's three, version 2's three), thirteen a
         // property's value or key (the default config, the guide's rows, the frozen tables and
-        // steps, the one-tap labels) and two in types (the one-tap labels' own).
+        // steps, the one-tap labels) and two in types (the one-tap labels' own). Each floor is
+        // today's count, so a change that takes an id out of data lowers its floor with it.
         expect(count('list')).toBeGreaterThanOrEqual(10);
         expect(count('property')).toBeGreaterThanOrEqual(13);
         expect(count('type')).toBeGreaterThanOrEqual(2);

@@ -4,19 +4,21 @@
 // it, and frozen whole. Pure and client-safe; it loads nothing at run time, so
 // lib/poker-night/config — and through it everything else — may read it.
 //
-// Every column moves a reader but the last. The seats a row names are what the config's check takes
-// for that game, which games.test.ts holds; nothing else reads them yet: the lobby's form offers
-// the table's seat counts under every game, and a host changes the game on the seats the table
-// has. A form that follows the game comes with the first game that seats fewer.
+// Every column moves a reader but the last: no code reads a row's seats yet. The config's check
+// takes the table's own limits (config.TABLE_LIMITS.seats) and the cards a deal needs, and
+// games.test.ts holds the seats a row names equal to the seat counts that check takes for its game;
+// the lobby's form offers the table's seat counts under every game, and a host changes the game on
+// the seats the table has. A form that follows the game comes with the first game that seats fewer.
 //
 // This is the one place a game is told from another by its id, and it does that by its keys alone.
 // Everything else reads the property it depends on — GAMES[variant].limit, .handRule, .boards —
 // and never the id: no `variant === 'plo'`, no helper that hides one behind a name, no card count
 // standing in for a game. lib/poker-night/__tests__/games-guard.test.ts reads the source for the
 // first two from the other side: there an id may be written only as data — a property's value or
-// key, one of the config's and the migration's own lists of ids, a type, a JSX attribute — so no
-// comparison, list or helper of one's own can name a game. A count standing in for a game, and an
-// id reached through a name that holds it as data, are past the guard and review's to hold.
+// key, one of the config's and the migration's own lists of ids, a type, a JSX attribute — and
+// never as the name a row is read by (GAMES.plo), so no comparison, list or helper of one's own
+// can name a game. A count standing in for a game, and an id reached through a name that holds it
+// as data, are past the guard and review's to hold.
 // GAMES is keyed by every Variant, so a new id does not compile until it has a row, and the tests
 // keep a table of their own, typed by hand, which games.test.ts holds this one equal to.
 
@@ -46,8 +48,8 @@ export type GameRules = {
     readonly parts: readonly PartRule[];
     readonly step: ExtraStep | null;
     readonly keptBack: number; // the cards a deal sets aside, beyond the hands and the boards
-    // The seats a table of it may have: what the config's check takes for the game, which
-    // games.test.ts holds. Nothing else reads them yet.
+    // The seats a table of it may have. No code reads them yet: games.test.ts holds them equal to
+    // the seat counts the config's check takes for the game.
     readonly seats: {readonly min: number; readonly max: number};
 };
 

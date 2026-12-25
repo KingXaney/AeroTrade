@@ -24,10 +24,12 @@ Part 4 of 4: the rest is `.claude/rules/poker-night.md`, `.claude/rules/poker-ni
   runs as a range (PLO one to three, `chicken` three, the others one), the pot's parts in the order
   they are paid ('each-board': a part a board; 'any-board': one part, to the strongest hand on any
   board), the extra step (none, or Triple T's 'throw-away' before the betting), the cards a deal
-  keeps back and the seats. The seats a row names are what the config's check takes for that game,
-  which `games.test` holds; nothing else reads them yet (the lobby's form offers the table's seat
-  counts under every game, and a host changes the game on the seats the table has; a form that
-  follows the game comes with the first game that seats fewer). The file is data, types and the
+  keeps back and the seats. No code reads a row's seats yet: the config's check takes the table's
+  own limits (`TABLE_LIMITS.seats`) and the cards a deal needs, never the row, and `games.test`
+  holds the seats a row names equal to the seat counts that check takes for its game, so a row that
+  seats fewer fails there until the check reads it (the lobby's form offers the table's seat counts
+  under every game, and a host changes the game on the seats the table has; a form that follows the
+  game comes with the first game that seats fewer). The file is data, types and the
   readers that only read it (`boardsFor`, `offersBoards`, `holdsExtra`, `cardsFor`): pure,
   client-safe and importing types alone, so `config` reads it (`HOLE_CARDS`, `PLAYING_CARDS`,
   `cardsNeeded`) and it never reads `config`. The table is frozen whole — itself, every row, each
@@ -53,38 +55,52 @@ Part 4 of 4: the rest is `.claude/rules/poker-night.md`, `.claude/rules/poker-ni
   `lib/poker-night` and `components/poker-night` but `games.ts` and the tests — with the compiler's
   own parser, so a comment or a sentence that mentions an id is no finding — and holds the rule from
   the other side: the ways to test an id have no end, so it lists the places one may be written at
-  all. An id of `config.VARIANTS`, as a string or as a template with nothing put into it, may stand
-  only as data: the value or the key of a property in an object written out (`variant: 'holdem'`,
-  `{plo: …}`); an element of one of the lists of ids there are, each told by its file and the name
-  it is declared under at that file's top level (`config.VARIANTS`, `config.ENABLED`'s `variants`,
-  the frozen `GAMES_V2` of `lib/poker-night/migrate`, and a later version's `GAMES_V` list beside
-  it); inside a type; the value of a JSX attribute (`data-quick-start="holdem"`). Every other id is
-  a finding, named by what is done with it where that can be told — compared (`===`, `!==`, `==`,
-  `!=`), written as a `case`, asked of `includes`, `indexOf`, `lastIndexOf`, `has` or `get`, in a
-  list, a Set or a Map written out in front of one of those, in the test of an `if` or a ternary —
-  and otherwise 'an id outside data': a constant named for a game, a list or a Set of one's own,
-  what a helper is handed, a default, a fallback. Four more are findings: one game's row read by a
-  dotted name in a comparison or a `case` (`GAMES.plo.dealt === n`); an object keyed by ids read
-  where it is written, in place of a table with a name (indexed, asked with `in`, or its keys,
-  values or entries taken); a regular expression, written out or a string handed to `RegExp`, whose
-  source holds an id as a whole word; and the type `Partial<Record<Variant, …>>`, since a table
-  keyed by games is total (a tally a game is a Map). The guard holds itself too: each of those
-  lists is found where it looks and holds ids alone, the walk counts the ids there are by where
-  each stands (one that found none could not pass), `games.ts` is held to the same rule and to
-  type-only imports, and the matcher to sample lines of three kinds — what it catches, what it
-  allows and what is past it. A finding is mended by reading the table, or a constant of the config
-  (`DEFAULT_CONFIG.variant`, the game a stored table with none falls to): the guard keeps no list
-  of exceptions. It reads where an id is written as a string, in those two folders, and not what a
-  name holds, so four things are past it and review's to hold: an id that reaches a test from where
-  it stands as data, or with no string of its own — through a name that holds it (`variant !==
-  DEFAULT_CONFIG.variant`, `V.PLO` of an object, a named table's lookup with a fallback unless it
-  is typed as above, a named list of rows searched with a callback as `GUIDE_GAMES.find` is),
-  handed on as data (a table to a helper, an id to a component as an attribute), read back off the
-  object it is written in (`[{id: 'plo'}].some(…)`), by its place in a list (`VARIANTS[1]`), or one
-  game's row or number by a dotted name, or under a name of its own, outside a comparison or a
-  `case` (`const FOUR = HOLE_CARDS.plo`); a count standing in for a game (`hole.length === 3`,
-  `GAMES[variant].dealt === 3`); a part of an id, or its spelling (`variant.startsWith('triple')`,
-  its first letter, its length, `'pl' + 'o'`, a string that holds several ids, split or searched);
+  all. An id of `config.VARIANTS` is written as a string, as a template with nothing put into it, or
+  as the name a row is read by — the `plo` of `GAMES.plo` is the `'plo'` of `GAMES['plo']`, and no
+  verdict turns on which of the two was written — and may stand only as data: the value or the key
+  of a property in an object written out (`variant: 'holdem'`, `{plo: …}`), a method's key and an
+  accessor's with them, bare or in quotes; an element of one of the lists of ids there are, each
+  told by its file and the name it is declared under at that file's top level (`config.VARIANTS`,
+  `config.ENABLED`'s `variants`, the frozen `GAMES_V2` of `lib/poker-night/migrate`, and a later
+  version's `GAMES_V` list beside it); inside a type; the value of a JSX attribute
+  (`data-quick-start="holdem"`). Every other id is a finding, named by what is done with it where
+  that can be told — compared (an equality or an ordering), written as a `case`, asked of
+  `includes`, `indexOf`, `lastIndexOf`, `has` or `get`, in a list, a Set or a Map written out in
+  front of one of those, in the test of an `if` or a ternary — and otherwise 'an id outside data': a
+  constant named for a game, a list or a Set of one's own, what a helper is handed, a default, a
+  fallback. One game's row of any table — the rules', a card count's, the words' — read by its id is
+  a finding wherever it is read, dotted or in brackets: compared ('one game's row compared',
+  `hole.length >= GAMES.plo.dealt`), a `case`, kept under a name (`const FOUR = HOLE_CARDS.plo`),
+  handed on, or drawn (`{MODE_COPY.short.plo}`: the games are drawn by going through their list,
+  each one's words read as `MODE_COPY.short[variant]`). Three more are findings: an object keyed by
+  ids read where it is written, in place of a table with a name (indexed, asked with `in`, or its
+  keys, values or entries taken; `Object.freeze` round it changes nothing); a regular expression,
+  written out or a string handed to `RegExp`, whose source holds an id as a whole word; and the type
+  `Partial<Record<Variant, …>>`, since a table keyed by games is total (a tally a game is a Map).
+  The guard holds itself too: each of those lists is found where it looks and holds ids alone, the
+  walk counts the ids there are by where each stands (one that found none could not pass; each floor
+  is today's count, so a change that takes an id out of data lowers its floor with it), `games.ts`
+  is held to the same rule and to type-only imports, and the matcher to sample lines of three kinds
+  — what it catches, what it allows and what is past it. A finding is mended by reading the table,
+  or a constant of the config (`DEFAULT_CONFIG.variant`, the game a stored table with none falls
+  to): the guard keeps no list of exceptions. It reads spelling, and cannot tell a game's id from
+  another word spelt the same: an emote called `chicken` is a finding wherever a game's id would be,
+  and so is an id in a schema of one's own (`z.literal('holdem')`). The schema reads a constant of
+  the config, and the other word is spelt another way. It reads where an id is written, in those two
+  folders, and not what a name holds, so four things are past it and review's to hold: an id that
+  reaches a test from where it stands as data, or without being written — through a name that holds
+  it (`variant !== DEFAULT_CONFIG.variant`, `V.PLO` of an object, a named table's lookup with a
+  fallback unless it is typed as above, a named list of rows searched with a callback as
+  `GUIDE_GAMES.find` is, a list in the migration under a version's name that no version froze),
+  handed on as data (an id to a component as an attribute; a table to a helper, into a spread, or
+  taken apart where it is written), read back off the object it is written in (`[{id:
+  'plo'}].some(…)`), by its place in a list (`VARIANTS[1]`), or one game's row taken apart under a
+  name of its own (`const {plo} = GAMES`); a count standing in for a game (`hole.length === 3`,
+  `GAMES[variant].dealt === 3`), or the name it is shown by (`MODE_COPY.short[variant] === 'PLO'`);
+  a part of an id, or its spelling (`variant.startsWith('triple')`, its first letter, its length,
+  its order against another string, `'pl' + 'o'`, a pattern of a part, other letters as in
+  `/^PLO$/i`, a longer string that holds one — a key joined of a game and a count, several ids split
+  or searched — a pattern not written where `RegExp` is called);
   and everything outside the two folders — the feature's words (`lib/learn/copy/poker-night.ts`,
   where `MODE_COPY.label` reads `offersBoards`), its routes and pages under `app/api/poker-night`
   and `app/(play)/play`, and its server action (`lib/actions/poker-night.actions.ts`).

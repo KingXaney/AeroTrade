@@ -2,9 +2,10 @@
 // a row for every id a state may name and no other, each row equal to the tests'; the row of the id
 // held back, chicken, said out in full; every row's ranges inside the table's limits and every deal
 // inside one deck, the cards kept back counted; the table frozen whole, and the config's card counts
-// with it; the seats a row names, which are what the config's check takes for that game; and the
-// one rule for a board count — a count outside a game's range becomes the nearest in it — with the
-// small readers beside it.
+// with it; the seats a row names, held equal to the seat counts the config's check takes for that
+// game (the check reads the table's limits, and no code a row's seats yet); and the one rule for a
+// board count — a count outside a game's range becomes the nearest in it — with the small readers
+// beside it.
 
 import {describe, expect, it} from 'vitest';
 import {cardsNeeded, DEFAULT_CONFIG, GameConfigSchema, HOLE_CARDS, PLAYING_CARDS, TABLE_LIMITS, VARIANTS} from '@/lib/poker-night/config';
