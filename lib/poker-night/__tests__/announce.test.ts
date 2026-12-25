@@ -16,6 +16,7 @@ import {C, F, R, X, cards, deal, moves, nowOf, ok, pidOf, table} from './fixture
 import {runOut} from './fixtures';
 import {FOLDED_BEFORE_FLOP, lastMove, SIDE_POT_APART, THIRD_BOARD, THIRD_BOARD_WINS, TIED_ODD_CHIP} from './chicken-hands';
 import type {TableEvent} from '@/lib/poker-night/events';
+import {A} from './fixtures';
 
 let seq = 0;
 const view = (s: TableState, serverNow = nowOf(s)): DiffableView => wireView(s, {
@@ -135,6 +136,73 @@ describe('the others', () => {
         const left = ok(reduce(sat, {type: 'leave', by: pidOf(4), at: nowOf(sat)}));
         const leftView = view(left);
         expect(announcementsFor(diffViews(satView, leftView), ctx(leftView, 0)).polite).toEqual(['\u2068Dee\u2069 left the table.']);
+    });
+});
+
+// A pot of fewer chips than boards leaves its last boards nothing (pots.splitBoards: the odd chips to
+// the first boards). Such a board still has its strongest hand — a winner, of nothing — and nothing
+// is said of it; what is said goes board after board, and on a board the most chips first, whatever
+// order the pots were paid in.
+describe('a pot of fewer chips than boards', () => {
+    // PLO on three boards, stacks of 31, 31 and 30 all in before the flop: a main pot of 90, 30 a
+    // board, and a side pot of the two chips seats 0 and 1 had over seat 2 — 1, 1 and 0.
+    // Seat 2 is strongest on every board (a royal flush, four nines, aces full of kings): the main
+    // pot, board by board. Of the other two, seat 0 is the stronger on board 1 (three queens against
+    // three jacks) and board 2 (queens and nines against jacks and nines), seat 1 on board 3 (aces
+    // and kings against aces and queens): the side pot's two chips to seat 0, and to seat 1 board
+    // 3's share of it, which is nothing.
+    const HOLES = {0: 'QhQd7h3s', 1: 'JhJdKd8h', 2: 'AsKs9h9d'};
+    const BOARDS = ['QsJsTs3d2c', '9s9c4h4d7c', 'AhAdKh6c5c'];
+    // The win as the table pays it, typed out: the side pot first, each part under its board.
+    const PAID = [
+        {pot: 1, part: 0, onBoard: 0, amount: 1, winners: [{seat: 0, share: 1}]},
+        {pot: 1, part: 1, onBoard: 1, amount: 1, winners: [{seat: 0, share: 1}]},
+        {pot: 1, part: 2, onBoard: 2, amount: 0, winners: [{seat: 1, share: 0}]},
+        {pot: 0, part: 0, onBoard: 0, amount: 30, winners: [{seat: 2, share: 30}]},
+        {pot: 0, part: 1, onBoard: 1, amount: 30, winners: [{seat: 2, share: 30}]},
+        {pot: 0, part: 2, onBoard: 2, amount: 30, winners: [{seat: 2, share: 30}]},
+    ];
+    // The events of the river and the pay-out, and the view they end on.
+    const paid = () => {
+        let s = deal(table({0: 31, 1: 31, 2: 30}, {lastBigBlind: 0, config: {variant: 'plo', boards: 3}}), {holes: HOLES, boards: BOARDS});
+        s = moves(s, A, A, A);
+        while (s.hand!.boards[0].length < 4) s = ok(reduce(s, {type: 'deal-street', at: s.hand!.nextStreetAt!}), 'deal-street');
+        const prev = view(s);
+        s = runOut(s);
+        const v = view(s, s.hand!.result!.completedAt);
+        return {v, events: (mySeat: number | null) => diffViews(prev, v, {mySeat})};
+    };
+    // What is said after the river's three cards: the winners.
+    const winsSaid = (mySeat: number | null): string[] => {
+        const {v, events} = paid();
+        const said = announcementsFor(events(mySeat), ctx(v, mySeat)).polite;
+        clean(said);
+        expect(said.slice(0, 3).every((line) => /^River, board \d: /.test(line))).toBe(true);
+        return said.slice(3);
+    };
+
+    it('says each board in turn, on a board the most chips first, and nothing of a share of no chips', () => {
+        expect(paid().events(null).flatMap((e) => (e.kind === 'win' ? [e.pots] : []))).toEqual([PAID]);
+        // Seat 2's 30 before seat 0's 1 on boards 1 and 2, though the side pot is paid first; on board
+        // 3 seat 2's 30 alone.
+        expect(winsSaid(null)).toEqual([
+            'Board 1: \u2068Cy\u2069 wins 30 with a royal flush.',
+            'Board 1: \u2068Ana\u2069 wins 1 with three of a kind, queens.',
+            'Board 2: \u2068Cy\u2069 wins 30 with four of a kind, nines.',
+            'Board 2: \u2068Ana\u2069 wins 1 with two pair, queens and nines.',
+            'Board 3: \u2068Cy\u2069 wins 30 with a full house, aces full of kings.',
+        ]);
+    });
+
+    it('tells the seat whose only share was no chips nothing of a win', () => {
+        // Seat 1 hears what anyone watching hears: never "you win", of board 3 or any other.
+        expect(winsSaid(1)).toEqual(winsSaid(null));
+        expect(winsSaid(1).some((line) => /you win/i.test(line))).toBe(false);
+        // Seat 0 hears its two chips, a board at a time.
+        expect(winsSaid(0).filter((line) => /you win/i.test(line))).toEqual([
+            'Board 1: you win 1 with three of a kind, queens.',
+            'Board 2: you win 1 with two pair, queens and nines.',
+        ]);
     });
 });
 

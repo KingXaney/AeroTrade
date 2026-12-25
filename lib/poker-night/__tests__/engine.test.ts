@@ -28,6 +28,7 @@ import {mulberry32} from '@/lib/random';
 import {
     asChicken, FOLDED_BEFORE_FLOP, FOLDED_ON_RIVER, SAME_ON_TWO_WINS, SIDE_POT_APART, THIRD_BOARD, THIRD_BOARD_WINS, TIED_ODD_CHIP, type ChickenScript,
 } from './chicken-hands';
+import {dealChicken} from './chicken-hands';
 
 // Its sweeps run thousands of layouts or hands: ample on a laptop, slower on a CI runner.
 vi.setConfig({testTimeout: 30_000});
@@ -1550,5 +1551,54 @@ describe('chicken, a hand a rollback leaves on the table', () => {
         expect(late.hand!.seats.some((p) => p.shown)).toBe(false);
         expect(stacks(late).slice(0, 3)).toEqual([1040, 980, 980]);
         waits(late);
+    });
+
+    it('is bet at the pot limit: a raise to the bet to call plus the pot after the call, a chip more refused, all in refused past it', () => {
+        // Stacks of 1,000 and blinds of 10 and 20. Each turn's cap is the bet to call plus the pot once
+        // the player has called it, worked out here by hand: no limit would let every one of these
+        // turns go to 1,000.
+        const legal = (s: TableState) => legalFor(snapshotFromState(s), s.hand!.actor!);
+        const refusedPast = (s: TableState, cap: number): void => {
+            const pid = pidOf(s.hand!.actor!);
+            expect(reduce(s, actBy(s, pid, R(cap + 1)))).toEqual({ok: false, reason: 'bad-amount'});
+            // All in is to 1,000 for every seat: past the cap, and no call of everything left.
+            expect(reduce(s, actBy(s, pid, A))).toEqual({ok: false, reason: 'illegal'});
+        };
+        let s = dealChicken([1000, 1000, 1000], THIRD_BOARD);
+        expect(s.hand!.variant).toBe('chicken');
+        checkInvariants(s);
+        // The button, first to act: 20 to call into a pot of 30. To 20 + (30 + 20) = 70.
+        expect(s.hand!.actor).toBe(2);
+        expect(legal(s)).toEqual({fold: true, check: false, call: 20, callAllIn: false, raise: {kind: 'raise', min: 40, max: 70}});
+        refusedPast(s, 70);
+        s = moves(s, R(70));
+        checkInvariants(s);
+        // The small blind, 10 in: 60 to call into a pot of 100. To 70 + (100 + 60) = 230.
+        expect(s.hand!.actor).toBe(0);
+        expect(legal(s)).toEqual({fold: true, check: false, call: 60, callAllIn: false, raise: {kind: 'raise', min: 120, max: 230}});
+        refusedPast(s, 230);
+        s = moves(s, R(230));
+        checkInvariants(s);
+        // The big blind, 20 in: 210 to call into a pot of 320. To 230 + (320 + 210) = 760.
+        expect(s.hand!.actor).toBe(1);
+        expect(legal(s)).toEqual({fold: true, check: false, call: 210, callAllIn: false, raise: {kind: 'raise', min: 390, max: 760}});
+        refusedPast(s, 760);
+        s = moves(s, R(760));
+        checkInvariants(s);
+        // The button again, 70 in: 690 to call into a pot of 1,060. The cap, 760 + (1,060 + 690) =
+        // 2,510, is past its 1,000 now: all in is within the limit, the only raise left, and is taken.
+        expect(s.hand!.actor).toBe(2);
+        expect(legal(s)).toEqual({fold: true, check: false, call: 690, callAllIn: false, raise: {kind: 'raise', min: 1000, max: 1000}});
+        expect(reduce(s, actBy(s, pidOf(2), R(1001)))).toEqual({ok: false, reason: 'bad-amount'});
+        s = moves(s, A);
+        expect(s.hand!.currentBet).toBe(1000);
+        // Both the others call with everything: the three stacks in one pot, seat 0's on board 3's royal flush.
+        s = moves(s, A, A);
+        checkInvariants(s);
+        s = runOut(s);
+        checkInvariants(s);
+        expect(s.hand!.result!.pots).toEqual([{amount: 3000, eligible: [0, 1, 2], winners: [[0]], shares: [[3000]]}]);
+        expect(stacks(s).slice(0, 3)).toEqual([3000, 0, 0]);
+        waits(s);
     });
 });

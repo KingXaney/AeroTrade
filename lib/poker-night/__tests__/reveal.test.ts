@@ -246,6 +246,32 @@ describe('two and three boards', () => {
         expect(odd.boards.map((b) => b.winners.map((w) => w.seat))).toEqual([[0], [], []]);
         expect(bannerLines(odd, () => 'Ana', null)).toHaveLength(1);
     });
+
+    // The pot of one chip above, over three boards, as a hand of its own: board 1's share is the chip,
+    // seat 0's; boards 2 and 3 hold none, and seat 1, strongest on both, is their winner of nothing.
+    const oneChip = (): ResultLook => resultLook({
+        no: 4, variant: 'plo' as const, boards: SPLIT.boards.map(cards),
+        result: {
+            completedAt: 0, showdown: true, refund: null, revealMs: 7200, gone: [], nets: [],
+            pots: [{amount: 1, winners: [[0], [1], [1]]}],
+            hands: [{seat: 0, cards: cards(SPLIT.holes[0])}, {seat: 1, cards: cards(SPLIT.holes[1])}],
+        },
+    })!;
+
+    it('lights no card on a board whose share was no chips', () => {
+        const look = oneChip();
+        expect(look.byBoard).toBe(true);
+        // Board 1 lights the five cards of seat 0's royal flush; a board nobody won a chip on lights none.
+        expect(look.boards.map((b) => b.playing.length)).toEqual([5, 0, 0]);
+        expect([...look.boards[0].playing].sort()).toEqual([...bestHand('plo', cards(SPLIT.holes[0]), cards(SPLIT.boards[0])).cards].sort());
+        expect(look.playing).toEqual(look.boards[0].playing);
+        // So seat 1's four nines and full house stay dim, with the boards that made them.
+        for (const card of cards(`${SPLIT.holes[1]} ${SPLIT.boards[1]} ${SPLIT.boards[2]}`)) expect(cardLook(look, card)).toBe('dim');
+    });
+
+    it('lists over every pot only who won chips: two shares of nothing are no win', () => {
+        expect(oneChip().winners.map((w) => [w.seat, w.amount])).toEqual([[0, 1]]);
+    });
 });
 
 describe('the moves of the street', () => {

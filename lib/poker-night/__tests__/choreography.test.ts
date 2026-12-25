@@ -219,6 +219,56 @@ describe('PLO on three boards', () => {
     });
 });
 
+// A pot of fewer chips than boards leaves its last boards nothing (pots.splitBoards: the odd chips to
+// the first boards): no stack flies to such a board's numeral and no chip streams from it, though the
+// strongest hand there is its winner — of nothing.
+describe('a pot of fewer chips than boards', () => {
+    // PLO on three boards, stacks of 31, 31 and 30 all in before the flop: a main pot of 90, 30 a
+    // board, and a side pot of the two chips seats 0 and 1 had over seat 2 — 1, 1 and 0.
+    // Seat 2 is strongest on every board (a royal flush, four nines, aces full of kings): the main
+    // pot, board by board. Of the other two, seat 0 is the stronger on board 1 (three queens against
+    // three jacks) and board 2 (queens and nines against jacks and nines), seat 1 on board 3 (aces
+    // and kings against aces and queens): the side pot's two chips to seat 0, and to seat 1 board
+    // 3's share of it, which is nothing.
+    const HOLES = {0: 'QhQd7h3s', 1: 'JhJdKd8h', 2: 'AsKs9h9d'};
+    const BOARDS = ['QsJsTs3d2c', '9s9c4h4d7c', 'AhAdKh6c5c'];
+    // The win as the table pays it, typed out: the side pot first, each part under its board.
+    const PAID = [
+        {pot: 1, part: 0, onBoard: 0, amount: 1, winners: [{seat: 0, share: 1}]},
+        {pot: 1, part: 1, onBoard: 1, amount: 1, winners: [{seat: 0, share: 1}]},
+        {pot: 1, part: 2, onBoard: 2, amount: 0, winners: [{seat: 1, share: 0}]},
+        {pot: 0, part: 0, onBoard: 0, amount: 30, winners: [{seat: 2, share: 30}]},
+        {pot: 0, part: 1, onBoard: 1, amount: 30, winners: [{seat: 2, share: 30}]},
+        {pot: 0, part: 2, onBoard: 2, amount: 30, winners: [{seat: 2, share: 30}]},
+    ];
+
+    it('flies a share to every board that holds a chip and none to the board that holds nothing', () => {
+        let s = deal(three([31, 31, 30], {variant: 'plo', boards: 3}), {holes: HOLES, boards: BOARDS});
+        s = moves(s, A, A, A);
+        const from = view(s);
+        s = runOut(s);
+        const events = diffViews(from, view(s, s.hand!.result!.completedAt), {bigBlind: 20});
+        const event = events.find((e) => e.kind === 'win')!;
+        if (event.kind !== 'win') throw new Error('no win');
+        expect(event.pots).toEqual(PAID);
+        const win = byKind(scheduleBatch(events).items, 'win')[0];
+        // The side pot leaves first: its two chips to boards 1 and 2, and nothing to board 3; then the
+        // main pot's three shares.
+        expect(win.potsOut!.map((p) => p.pot)).toEqual([1, 0]);
+        expect(win.splits!.map((split) => split.key)).toEqual(['1:0', '1:1', '0:0', '0:1', '0:2']);
+        expect(win.splits!.map((split) => split.amount)).toEqual([1, 1, 30, 30, 30]);
+        // No chip streams to seat 1, nor from board 3 for the side pot; its stack counts nothing up.
+        expect(win.streams!.filter((chip) => chip.seat === 1)).toEqual([]);
+        expect(win.streams!.filter((chip) => chip.pot === 1 && chip.part === 2)).toEqual([]);
+        expect([...new Set(win.streams!.map((chip) => `${chip.pot}:${chip.part}`))]).toEqual(['1:0', '1:1', '0:0', '0:1', '0:2']);
+        expect(win.counts!.map((c) => [c.seat, c.amount])).toEqual([[0, 2], [2, 90]]);
+        // The timeline pays the pots in the order the event lists them: the same parts listed main pot
+        // first fly main pot first, and still none for the share of no chips.
+        const mainFirst: TableEvent = {...event, pots: [...event.pots].sort((a, b) => a.pot - b.pot || a.part - b.part)};
+        expect(scheduleBatch([mainFirst]).items[0].splits!.map((split) => split.key)).toEqual(['0:0', '0:1', '0:2', '1:0', '1:1']);
+    });
+});
+
 // A chicken hand as a rollback leaves one on a table (./chicken-hands): three boards on the felt and
 // ONE part a pot, the best hand of any board. A split is a stack flying to a BOARD's numeral, so a
 // part that is no board's share has none: the pot streams from its pill straight to its winner, as

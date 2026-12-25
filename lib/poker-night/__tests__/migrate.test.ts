@@ -23,6 +23,7 @@ import {STATE_VERSION} from '@/lib/poker-night/config';
 import {createTable, reduce} from '@/lib/poker-night/engine';
 import {conservation} from '@/lib/poker-night/ledger';
 import {fitsVersion, migrateState, migrateSummary, v1ToV2, v2ToV3} from '@/lib/poker-night/migrate';
+import {paidParts, seatShares} from '@/lib/poker-night/pots';
 import {unreadableKind, unreadRefusal} from '@/lib/poker-night/room-doc';
 import type {HandSummary, TableState} from '@/lib/poker-night/types';
 import {historyView} from '@/lib/poker-night/views';
@@ -577,6 +578,171 @@ describe('migrateState', () => {
                 pot.shares = [[]];
             })), `version ${v}`).toBeNull();
         }
+    });
+});
+
+// Version 2's frozen shape on two values a version 2 table can hold and no committed baseline does.
+// The baselines (fixtures/state-v2-corpus.json and state-v2-showdown.json, ./fixtures-v2.test.ts) are
+// what the frozen shape is held to, and they are never written again — so what they happen to stop
+// short of is held here. Of the corpus's 47 cards thrown away the highest seat is 6, and of its 45
+// paid parts none has more than two winners (the showdown's nine have one each, and it throws no
+// card away). A nine-seat Triple T table throws from seats 7 and 8, and a board three players tie on
+// pays three: a frozen shape narrowed to what the baselines show would still read every one of them,
+// and would close those tables at the deploy. Each value is bent into a stored state, with all that
+// names the seat or follows from the shares moved with it — so the value alone is what a narrowed
+// shape could refuse — and each is dealt by the engine besides, so it is a value a table holds and
+// not only one a shape takes.
+describe('version 2, on what a table can hold and no baseline does', () => {
+    type StoredV2 = Omit<TableState, 'v'> & {v: 2};
+    const baseline = <T>(name: string): T => JSON.parse(readFileSync(fileURLToPath(new URL(`./fixtures/${name}`, import.meta.url)), 'utf8')) as T;
+    const corpus = (): {kind: string; state: StoredV2}[] => baseline<{states: {kind: string; state: StoredV2}[]}>('state-v2-corpus.json').states;
+
+    // What stored states hold of the two: the cards thrown away and the highest seat that threw one,
+    // the paid parts and the most winners of one.
+    const heldBy = (states: readonly StoredV2[]) => {
+        const thrown = states.flatMap((s) => s.hand?.discards ?? []);
+        const parts = states.flatMap((s) => s.hand?.result?.pots.flatMap((pot) => pot.winners) ?? []);
+        return {thrown: thrown.length, topSeat: Math.max(-1, ...thrown.map(([seat]) => seat)), parts: parts.length, mostWinners: Math.max(0, ...parts.map((winners) => winners.length))};
+    };
+
+    // A state under version 2's label, read: version 2's own shape takes it, and the reader hands
+    // back the same fields under version 3's number.
+    const readsAsThree = (raw: object, what: string): TableState => {
+        expect(fitsVersion(2, raw), `${what}, by version 2's own shape`).toBe(true);
+        const out = migrateState(structuredClone(raw));
+        expect(out, what).toEqual({...raw, v: 3});
+        return out!;
+    };
+
+    // The hand played on by checks alone to its end, every invariant held after each.
+    const checkedDown = (state: TableState): TableState => {
+        let s = state;
+        checkInvariants(s);
+        for (let checks = 0; checks < 12 && s.hand!.phase === 'betting'; checks++) {
+            s = moves(s, X);
+            checkInvariants(s);
+        }
+        expect(s.hand!.phase).toBe('complete');
+        return s;
+    };
+
+    // The player in seat `from` sat in the empty seat `to` instead, and with them every place a state
+    // names the seat: the table's seat itself, the last big blind, the button, and in the hand its
+    // button and blinds, the player's row, who is on the clock, who raised last, the card thrown away
+    // and each log line. (A result and an ask name seats too: the table bent here holds neither.)
+    const reseated = (state: StoredV2, from: number, to: number): StoredV2 => {
+        const s = structuredClone(state);
+        const at = (seat: number): number => (seat === from ? to : seat);
+        const orNone = (seat: number | null): number | null => (seat === null ? null : at(seat));
+        expect([s.seats[to], s.hand!.result, s.hand!.asks]).toEqual([null, null, []]);
+        s.seats[to] = s.seats[from];
+        s.seats[from] = null;
+        s.lastBigBlind = orNone(s.lastBigBlind);
+        s.button = orNone(s.button);
+        const hand = s.hand!;
+        hand.button = at(hand.button);
+        hand.smallBlindSeat = at(hand.smallBlindSeat);
+        hand.bigBlindSeat = at(hand.bigBlindSeat);
+        hand.actor = orNone(hand.actor);
+        hand.lastAggressor = orNone(hand.lastAggressor);
+        for (const p of hand.seats) p.seat = at(p.seat);
+        hand.discards = hand.discards.map(([seat, card]) => [at(seat), card]);
+        hand.log = hand.log.map(([seat, ...rest]) => [at(seat), ...rest]);
+        return s;
+    };
+
+    it('is held by baselines that stop short of both: no card thrown away from a seat past 6, no part with three winners', () => {
+        expect(heldBy(corpus().map((entry) => entry.state))).toEqual({thrown: 47, topSeat: 6, parts: 45, mostWinners: 2});
+        expect(heldBy([baseline<StoredV2>('state-v2-showdown.json')])).toEqual({thrown: 0, topSeat: -1, parts: 9, mostWinners: 1});
+    });
+
+    it("takes a card thrown away from seat 7 and from seat 8: the corpus's nine-seat Triple T table, its big blind sat there", () => {
+        // The corpus's one Triple T table of nine seats: closing, its fifth hand heads-up before the
+        // flop with both cards thrown away, the big blind in seat 3 to act and seats 7 and 8 empty.
+        const nine = corpus().filter(({state}) => state.config.seats === 9 && state.hand?.variant === 'triple-t');
+        expect(nine.map((entry) => entry.kind)).toEqual(['closing']);
+        const raw = nine[0].state;
+        expect(raw.seats.map((seat) => seat?.pid ?? null)).toEqual([null, null, null, 'p0', null, 'p4', 'p2', null, null]);
+        expect(raw.hand).toMatchObject({variant: 'triple-t', phase: 'betting', button: 5, smallBlindSeat: 5, bigBlindSeat: 3, actor: 3, discards: [[3, 20], [5, 4]]});
+        expect(raw.hand!.seats.map((p) => [p.seat, p.pid])).toEqual([[3, 'p0'], [5, 'p4']]);
+        // As stored it reads, and checked down the big blind's queen wins the 240 and the table closes.
+        const asStored = checkedDown(readsAsThree(raw, 'the table as stored'));
+        expect(asStored.hand!.result!.pots).toEqual([{amount: 240, eligible: [3, 5], winners: [[3]], shares: [[240]]}]);
+        expect(asStored.status).toBe('closed');
+        for (const to of [7, 8]) {
+            const bent = reseated(raw, 3, to);
+            expect(bent.seats.map((seat) => seat?.pid ?? null)).toEqual([null, null, null, null, null, 'p4', 'p2', ...(to === 7 ? ['p0', null] : [null, 'p0'])]);
+            expect(bent.hand).toMatchObject({button: 5, smallBlindSeat: 5, bigBlindSeat: to, actor: to, discards: [[to, 20], [5, 4]]});
+            // Nothing else moved: sat back in seat 3, it is the stored table again.
+            expect(reseated(bent, to, 3)).toEqual(raw);
+            // It is a version 2 state still, read as version 3, and the engine plays it on as it
+            // plays the stored one: the same hand to the same end, the same chips to the same
+            // players (a ledger row names a player, never a seat), the pot to the seat moved.
+            const played = checkedDown(readsAsThree(bent, `the big blind in seat ${to}`));
+            expect(played.hand!.result!.pots, `seat ${to}`).toEqual([{amount: 240, eligible: [to, 5], winners: [[to]], shares: [[240]]}]);
+            expect([played.status, played.ledger], `seat ${to}`).toEqual(['closed', asStored.ledger]);
+        }
+    });
+
+    it("takes a part of a pot paid to three winners: the corpus's three boards won apart, board 1 tied three ways with its shares", () => {
+        // PLO on three boards, checked down: a pot of 60, each board's 20 to a different player.
+        const apart = corpus().filter((entry) => entry.kind === 'boards-apart');
+        expect(apart).toHaveLength(1);
+        const raw = apart[0].state;
+        expect(raw.hand!.result!.pots).toEqual([{amount: 60, eligible: [0, 1, 2], winners: [[0], [1], [2]], shares: [[20], [20], [20]]}]);
+        expect(raw.hand!.seats.map((p) => [p.seat, p.committed])).toEqual([[0, 20], [1, 20], [2, 20]]);
+        expect(raw.seats.slice(0, 3).map((seat) => seat!.stack)).toEqual([1000, 1000, 1000]);
+        expect(raw.ledger.map((row) => [row.pid, row.wins, row.biggestWin, row.peakChips])).toEqual([['p0', 1, 20, 1000], ['p1', 1, 20, 1000], ['p2', 1, 20, 1000]]);
+        checkInvariants(readsAsThree(raw, 'the table as stored'));
+        // Board 1's 20 between all three: 7, 7 and 6, the odd chips to the first two in hand order.
+        // Seat 0 then won 7 of the hand where it won 20, seat 1 27 and seat 2 26, and what follows
+        // from a share follows it: the stack (980 behind, each having put in 20), the hand's net and
+        // the ledger's biggest win and highest stack. (The hands stored beside the pot do not tie on
+        // board 1; nothing that reads a state reads a hand's value. The tie as it is dealt is the
+        // engine's own, below.)
+        const bent = structuredClone(raw);
+        const pot = bent.hand!.result!.pots[0];
+        pot.winners = [[0, 1, 2], [1], [2]];
+        pot.shares = [[7, 7, 6], [20], [20]];
+        [7, 27, 26].forEach((won, seat) => {
+            bent.seats[seat]!.stack = 980 + won;
+            bent.hand!.result!.nets[seat].net = won - 20;
+            Object.assign(bent.ledger[seat], {biggestWin: won, peakChips: Math.max(1000, 980 + won)});
+        });
+        // The shares are the ones that go with those winners — the engine's own split of the pot —
+        // and they add up to what each seat's stack and net now say.
+        expect(paidParts(pot).map((part) => part.shares)).toEqual(pot.shares);
+        expect(seatShares(pot)).toEqual([{seat: 0, share: 7}, {seat: 1, share: 27}, {seat: 2, share: 26}]);
+        expect(bent.seats.slice(0, 3).map((seat) => seat!.stack)).toEqual([987, 1007, 1006]);
+        expect(bent.hand!.result!.nets).toEqual([{seat: 0, net: -13}, {seat: 1, net: 7}, {seat: 2, net: 6}]);
+        // It is a version 2 state still, read as version 3 with every chip accounted for, and the
+        // table deals its next hand from those stacks: the small blind from seat 1, the big from 2.
+        const three = readsAsThree(bent, 'board 1 tied three ways');
+        checkInvariants(three);
+        const next = deal(three);
+        checkInvariants(next);
+        expect([next.hand!.no, next.seats.slice(0, 3).map((seat) => seat!.stack)]).toEqual([2, [987, 997, 986]]);
+    });
+
+    it('reads a card thrown away from seats 7 and 8 as the engine deals it: Triple T at nine seats, three of them taken', () => {
+        let s = deal(table({0: 1000, 7: 1000, 8: 1000}, {config: {seats: 9, variant: 'triple-t'}, lastBigBlind: 0}));
+        for (const p of s.hand!.seats) s = ok(reduce(s, {type: 'discard', by: p.pid, turn: s.turn, card: p.hole[2], at: nowOf(s)}), 'discard');
+        checkInvariants(s);
+        expect(s.hand).toMatchObject({variant: 'triple-t', phase: 'betting'});
+        expect(s.hand!.discards.map(([seat]) => seat)).toEqual([0, 7, 8]);
+        // Version 2's engine wrote this state under its own number: the step to 3 moves nothing else.
+        expect(readsAsThree(labelled(s, 2), 'the hand under version 2\'s label')).toEqual(s);
+    });
+
+    it("reads a part paid to three winners as the engine pays it: a Texas hold'em board that plays for all three still in", () => {
+        // Four players, the small blind folding to two calls: 70 in the pot, and a royal flush on the
+        // board, which nobody's two cards can better — 24, 23 and 23, the odd chip to the first in
+        // hand order.
+        const dealt = deal(table({0: 1000, 1: 1000, 2: 1000, 3: 1000}, {lastBigBlind: 0}), {holes: {0: '7h8d', 1: '2h3d', 2: '2c3s', 3: '4h5d'}, board: 'AsKsQsJsTs'});
+        const s = moves(dealt, {kind: 'call'}, {kind: 'call'}, {kind: 'fold'}, X, X, X, X, X, X, X, X, X, X);
+        checkInvariants(s);
+        expect(s.hand!.result!.pots).toEqual([{amount: 70, eligible: [1, 2, 3], winners: [[1, 2, 3]], shares: [[24, 23, 23]]}]);
+        expect(readsAsThree(labelled(s, 2), 'the hand under version 2\'s label')).toEqual(s);
     });
 });
 

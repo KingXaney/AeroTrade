@@ -16,6 +16,8 @@ import {A, C, F, R, X, actBy, actorPid, cards, deal, moves, ok, pidOf, runOut, t
 import type {LogHand} from '@/lib/poker-night/hand-log';
 import {FOLDED_ON_RIVER, played, SIDE_POT_APART, THIRD_BOARD, THIRD_BOARD_WINS, TIED_ODD_CHIP} from './chicken-hands';
 import {storedFoldRows} from './stored-folds';
+import type {HandResultView} from '@/lib/poker-night/view-types';
+import {FOLDED_BEFORE_FLOP} from './chicken-hands';
 
 const FSI = String.fromCodePoint(0x2068);
 const PDI = String.fromCodePoint(0x2069);
@@ -184,6 +186,137 @@ describe('PLO on three boards', () => {
         const past = historyHandLog(historyView(summary, pidOf(0)), people(3), pidOf(0));
         expect(past.lines.filter((l) => l.kind === 'result').map((l) => plain(l.text))).toEqual(results);
         expect(past.lines.filter((l) => l.kind === 'street')).toHaveLength(9);
+    });
+});
+
+// PLO on two boards and on three, the pot won by a fold. A pot won without a showdown is stored as
+// one part, the whole pot, whatever its game pays at a showdown (variants.paidAs): its line names no
+// board and keeps the one part's key — and still does once the winner turns the cards up, when the
+// line becomes "wins … with …". Read as its game's own parts instead, the one stored part would be
+// board 1's share, "Board 1:" over chips no board was played for. The cards are chicken-hands'
+// THIRD_BOARD, dealt as the PLO they are.
+describe('PLO on two boards and on three, the pot won by a fold', () => {
+    const plo = (boards: 2 | 3) => deal(
+        table({0: 1000, 1: 1000, 2: 1000}, {lastBigBlind: 0, config: {variant: 'plo', boards}}),
+        {holes: THIRD_BOARD.holes, boards: THIRD_BOARD.boards.slice(0, boards)},
+    );
+    const logOf = (state: TableState): LogHand => {
+        const view = publicView(state);
+        const nameOf = seatNamer((seat) => view.seats[seat]?.pid ?? null, people(3));
+        return currentHandLog(state.hand!.no, handLogView(state), view.hand!, view.hand!.result, nameOf);
+    };
+    const resultsOf = (log: LogHand) => log.lines.filter((l) => l.kind === 'result').map((l) => ({key: l.key, text: plain(l.text)}));
+    // The moves to the fold that ends the hand, who is left, the chips they take once the uncalled bet
+    // is back, and what their cards are said to make once shown: the read for the first part of the
+    // game's pot, in PLO board 1 (9h 9s 4c, then 4d and 5c: seat 0's 4h 5h make two pair on the flop
+    // and fours full of fives by the river) — nothing before the flop. Board 3, where the same cards
+    // make a royal flush, is not asked: the chicken hand above reads that one.
+    const SCENES = [
+        {said: 'on the river', script: FOLDED_ON_RIVER.script, winner: 0, amount: 60, phrase: 'a full house, fours full of fives', line: 'P0 wins 60 with a full house, fours full of fives.'},
+        {said: 'on the flop', script: [C, C, X, R(40), F, F], winner: 0, amount: 60, phrase: 'two pair, nines and fours', line: 'P0 wins 60 with two pair, nines and fours.'},
+        {said: 'before the flop', script: FOLDED_BEFORE_FLOP.script, winner: 1, amount: 20, phrase: null, line: 'P1 wins 20.'},
+    ];
+
+    it('says the fold under the one part\'s key: one pot, one part, whatever the boards', () => {
+        for (const boards of [2, 3] as const) {
+            for (const {said, script, winner, amount} of SCENES) {
+                const what = `${boards} boards, folded ${said}`;
+                const {state, summary} = finish(plo(boards), ...script);
+                expect(state.hand!.boards, what).toHaveLength(boards);
+                expect(state.hand!.result!.pots.map((pot) => pot.winners), what).toEqual([[[winner]]]);
+                const line = {key: '1:pot:0', text: `Everyone else folded: P${winner} takes ${amount}.`};
+                expect(resultsOf(logOf(state)), what).toEqual([line]);
+                expect(resultsOf(historyHandLog(historyView(summary, null), people(3), null)), what).toEqual([line]);
+            }
+        }
+    });
+
+    it('says the winner who then shows in one line that names no board, under the same key', () => {
+        for (const boards of [2, 3] as const) {
+            for (const {said, script, winner, amount, phrase, line} of SCENES) {
+                const what = `${boards} boards, folded ${said}`;
+                const {state} = finish(plo(boards), ...script);
+                const r = reduce(state, {type: 'show', by: pidOf(winner), at: state.hand!.result!.completedAt + 500});
+                if (!r.ok) throw new Error(r.reason);
+                const shown = logOf(r.state);
+                // The words first, so a board named is what fails; then the key the line is drawn under.
+                const result = shown.lines.filter((l) => l.kind === 'result');
+                expect(result.map((l) => l.text), what).toEqual([LOG_COPY.wins(`P${winner}`, amount, phrase, null, null)]);
+                expect(result.map((l) => plain(l.text)), what).toEqual([line]);
+                expect(result.map((l) => l.key), what).toEqual(['1:pot:0']);
+                expect(new Set(shown.lines.map((l) => l.key)).size, what).toBe(shown.lines.length);
+                // The history row the show wrote reads the same.
+                expect(resultsOf(historyHandLog(historyView(r.hands[0], null), people(3), null)), what).toEqual([{key: '1:pot:0', text: line}]);
+            }
+        }
+    });
+});
+
+// A board's share of no chips has no line. A pot splits evenly between its boards, the odd chips to
+// the first (pots.splitBoards), so a pot of fewer chips than boards leaves the last of them nothing:
+// such a board still has its strongest hand — a winner, of nothing — and the log does not say so.
+describe('a board\'s share of no chips', () => {
+    const resultsOf = (log: LogHand) => log.lines.filter((l) => l.kind === 'result').map((l) => ({key: l.key, text: plain(l.text)}));
+
+    it('has no line: a pot of one chip shown down on three boards is said once, for board 1', () => {
+        // Board 1 is seat 0's (a royal flush); boards 2 and 3 are seat 1's (four nines, eights full).
+        const HOLES = {0: 'JsTs4h5h', 1: '9c9d8h7h'};
+        const BOARDS = ['AsKsQs2d3c', '9h9s4c4d5c', '8d8c7d7c2h'];
+        // The smallest case, built by hand as reveal.test builds it: one chip over three boards is 1, 0
+        // and 0. (No table pays a pot of one chip — a chip nobody matched goes back, so two seats are
+        // in every pot — which is why the next test plays the case a night can reach.)
+        const result: HandResultView = {
+            completedAt: 0, showdown: true, refund: null, revealMs: 7200, gone: [], nets: [],
+            pots: [{amount: 1, winners: [[0], [1], [1]]}],
+            hands: [{seat: 0, cards: cards(HOLES[0])}, {seat: 1, cards: cards(HOLES[1])}],
+        };
+        const nameOf = seatNamer((seat) => pidOf(seat), people(3));
+        const log = currentHandLog(4, [], {variant: 'plo', boards: BOARDS.map(cards)}, result, nameOf);
+        expect(resultsOf(log)).toEqual([{key: '4:pot:0:0', text: 'Board 1: P0 wins 1 with a royal flush.'}]);
+        // The boards with nothing are still read for the shown hands: only their pay-out line is left out.
+        expect(log.lines.filter((l) => l.kind === 'show').map((l) => plain(l.text)).find((t) => t.startsWith('P1')))
+            .toBe(`P1 shows ${HAND_COPY.cardsShort(cards(HOLES[1]))}: on board 1 a pair of nines; on board 2 four of a kind, nines; on board 3 a full house, eights full of sevens.`);
+    });
+
+    it('has no line in a side pot either: two chips on three boards are board 1\'s line and board 2\'s', () => {
+        // Stacks of 31, 31 and 30 all in before the flop: a main pot of 90 every seat may win, 30 a
+        // board, and a side pot of the two chips seats 0 and 1 had over seat 2 — 1, 1 and 0.
+        // Seat 2 is strongest on every board (a royal flush, four nines, aces full of kings): the main
+        // pot, board by board. Of the other two, seat 0 is the stronger on board 1 (three queens
+        // against three jacks) and board 2 (queens and nines against jacks and nines), seat 1 on board
+        // 3 (aces and kings against aces and queens): the side pot's two chips to seat 0, and to seat
+        // 1 board 3's share of it, which is nothing.
+        const HOLES = {0: 'QhQd7h3s', 1: 'JhJdKd8h', 2: 'AsKs9h9d'};
+        const BOARDS = ['QsJsTs3d2c', '9s9c4h4d7c', 'AhAdKh6c5c'];
+        let s = deal(table({0: 31, 1: 31, 2: 30}, {lastBigBlind: 0, config: {variant: 'plo', boards: 3}}), {holes: HOLES, boards: BOARDS});
+        s = moves(s, A, A, A);
+        let summary: HandSummary | null = null;
+        while (s.hand!.phase === 'runout') {
+            const r = reduce(s, {type: 'deal-street', at: s.hand!.nextStreetAt!});
+            if (!r.ok) throw new Error(r.reason);
+            s = r.state;
+            summary = r.hands[0] ?? summary;
+        }
+        expect(s.hand!.result!.pots).toEqual([
+            {amount: 90, eligible: [0, 1, 2], winners: [[2], [2], [2]], shares: [[30], [30], [30]]},
+            {amount: 2, eligible: [0, 1], winners: [[0], [0], [1]], shares: [[1], [1], [0]]},
+        ]);
+        const view = publicView(s);
+        const nameOf = seatNamer((seat) => view.seats[seat]?.pid ?? null, people(3));
+        const log = currentHandLog(s.hand!.no, handLogView(s), view.hand!, view.hand!.result, nameOf);
+        // Seat 1 showed its cards and won board 3's share of the side pot: no line says it won.
+        const lines = [
+            {key: '1:pot:0:0', text: 'Board 1: P2 wins 30 from the main pot with a royal flush.'},
+            {key: '1:pot:0:1', text: 'Board 2: P2 wins 30 from the main pot with four of a kind, nines.'},
+            {key: '1:pot:0:2', text: 'Board 3: P2 wins 30 from the main pot with a full house, aces full of kings.'},
+            {key: '1:pot:1:0', text: 'Board 1: P0 wins 1 from side pot 1 with three of a kind, queens.'},
+            {key: '1:pot:1:1', text: 'Board 2: P0 wins 1 from side pot 1 with two pair, queens and nines.'},
+        ];
+        expect(resultsOf(log)).toEqual(lines);
+        expect(log.lines.filter((l) => l.kind === 'show').map((l) => l.seat).sort()).toEqual([0, 1, 2]);
+        expect(log.lines.some((l) => l.kind === 'result' && l.seat === 1)).toBe(false);
+        // History reads the same.
+        expect(resultsOf(historyHandLog(historyView(summary!, null), people(3), null))).toEqual(lines);
     });
 });
 
