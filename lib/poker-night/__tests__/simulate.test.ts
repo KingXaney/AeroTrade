@@ -1158,5 +1158,7 @@ describe('seeded nights at random tables', () => {
         expect(short, 'nights that stopped short of their hands').toBeLessThanOrEqual(SEEDS / 10);
         expect(counters.hands).toBeGreaterThanOrEqual(SEEDS * HANDS * 0.9);
         for (const key of COUNTERS) expect(counters[key], key).toBeGreaterThan(0);
-    }, Math.max(120_000, SEEDS * 1000));
+    // Three seconds a night: CI's runner takes about 0.85 s for one (85 s for the hundred, where it
+    // took 75 s before the invariant stepped every due state), and every game added plays more.
+    }, Math.max(300_000, SEEDS * 3000));
 });
