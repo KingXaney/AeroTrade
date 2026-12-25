@@ -106,7 +106,7 @@ const whole = (value: unknown): number => (typeof value === 'number' && Number.i
 
 // A stored game as the lobby reads it: one of VARIANTS, else Texas hold'em (a version 1 document
 // has none); its boards 1 to 3, else one.
-const variantOf = (value: unknown): Variant => ((VARIANTS as readonly unknown[]).includes(value) ? value as Variant : 'holdem');
+const variantOf = (value: unknown): Variant => ((VARIANTS as readonly unknown[]).includes(value) ? value as Variant : DEFAULT_CONFIG.variant);
 const boardsOf = (value: unknown): BoardCount => (value === 2 || value === 3 ? value : 1);
 
 const timeOf = (value: LobbyDoc['lastActivityAt']): number => {

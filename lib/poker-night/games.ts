@@ -7,7 +7,11 @@
 // This is the one place a game is told from another by its id, and it does that by its keys alone.
 // Everything else reads the property it depends on — GAMES[variant].limit, .handRule, .boards —
 // and never the id: no `variant === 'plo'`, no helper that hides one behind a name, no card count
-// standing in for a game. lib/poker-night/__tests__/games-guard.test.ts reads the source for them.
+// standing in for a game. lib/poker-night/__tests__/games-guard.test.ts reads the source for the
+// first two from the other side: there an id may be written only as data — a property's value or
+// key, one of the config's and the migration's own lists of ids, a type, a JSX attribute — so no
+// comparison, list or helper of one's own can name a game. A count standing in for a game, and an
+// id reached through a name that holds it as data, are past the guard and review's to hold.
 // GAMES is keyed by every Variant, so a new id does not compile until it has a row, and the tests
 // keep a table of their own, typed by hand, which games.test.ts holds this one equal to.
 
