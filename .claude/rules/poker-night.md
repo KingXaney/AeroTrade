@@ -144,7 +144,12 @@ Part 1 of 4: the rest is `.claude/rules/poker-night-table.md`, `.claude/rules/po
   (`lib/poker-night/ledger.conservation`), checked after every step of
   `lib/poker-night/__tests__/simulate.test.ts` (100 seeded nights; `PN_SIM_SEEDS=1000` runs more),
   as is that a live hand always has something due (`clock.nextDue`) of the kind its phase is
-  owed (`lib/poker-night/__tests__/always-due.OWN_DUE`, a row a live phase), else its table stalls.
+  owed (`lib/poker-night/__tests__/always-due.OWN_DUE`, a row a live phase) and that the engine
+  takes it (`lib/poker-night/__tests__/always-due.dueProblem` hands the step named to
+  `engine.reduce` at its own time: thrown on, refused, answered with the state it was given or
+  with one the same step is still due in — the reducer's untouched copy, where a step stopped
+  early — it fails), else its table stalls; `lib/poker-night/__tests__/always-due.test.ts` steps a
+  closing table, a paused one and one that is both on from the stop to the hand's end.
   Chips are bought only when they land (`recordBuy`), so a pending buy is not yet bought; net is
   chips + cashed out − bought, with chips counting what is in a live pot, steady mid-hand.
 - A stored state field never changes meaning without bumping `STATE_VERSION`

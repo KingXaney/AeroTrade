@@ -13,7 +13,8 @@
 //
 // After every step: the chips add up, every number is a whole, non-negative count, nobody sits twice
 // and no card is dealt twice, a live hand always has something due on the clock, of the kind its
-// phase is owed (./always-due), the player on the clock is live, holds chips and has to act, and the
+// phase is owed, and the engine takes it (./always-due: the step named is handed to the reducer at
+// its own time), the player on the clock is live, holds chips and has to act, and the
 // moves they are offered are exactly the ones a replay of the street's log allows (in PLO, capped at the
 // pot as the log adds it up; an all-in above the cap refused); a plan to leave
 // after the hand only on a seat dealt into the live hand, never with a sit-out; requests only from
@@ -448,7 +449,8 @@ const night = (seed: number, counters: Counters) => {
             if (!hand.result || hand.actor !== null) fail('a complete hand without its result');
             return;
         }
-        // The hand is live, so something is due, of the kind its phase is owed: else the table stalls.
+        // The hand is live, so something is due, of the kind its phase is owed, and the engine takes
+        // it: else the table stalls.
         const stalled = dueProblem(st);
         if (stalled) fail(stalled);
         for (const p of hand.seats) {
