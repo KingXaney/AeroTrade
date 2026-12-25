@@ -1036,8 +1036,12 @@ try {
         await shot(H.page, '07-shown-1440');
         await shot(P.page, '07-shown-390');
 
-        // The reconnecting pill on P's phone: the state reads fail, then come back.
-        await P.page.route('**/api/poker-night/*/state**', (route) => route.abort());
+        // The reconnecting pill on P's phone: the table's requests fail, then come back. Every route of
+        // the table, the heartbeat's tick with the state reads: a beat's answer clears the page's count
+        // of failures like any other (useTableFeed's take), so with the reads alone cut, a beat landing
+        // while the three sizes are measured (one goes every 25 s) had the page back online, the pill gone.
+        const cut = (route) => route.abort();
+        await P.page.route('**/api/poker-night/**', cut);
         const lost = await P.page.waitForSelector('[data-pn-reconnecting]', {timeout: 30000}).then(() => true, () => false);
         const word = lost ? await P.page.locator('[data-pn-connection-word]').evaluate((el) => ({text: el.textContent, shown: el.getBoundingClientRect().width > 1})).catch(() => null) : null;
         const pill = [];
@@ -1059,7 +1063,7 @@ try {
             }
             await resize(P.page, {width: 390, height: 844}, 300);
         }
-        await P.page.unroute('**/api/poker-night/*/state**');
+        await P.page.unroute('**/api/poker-night/**', cut);
         const back = await toasted(P.page, TABLE_COPY.connection.back, 30000);
         check('with the table unreachable, P\'s dock says "Reconnecting…" (on screen at 390, 320 and on its side, nothing sideways) and the top bar the word, the code never on two lines nor the line under the buttons; then "Back online."',
             lost && word?.text === TABLE_COPY.connection.reconnecting && word.shown && pill.every((x) => x.inside && x.scroll <= 0 && x.code <= 16 && x.clear) && back,
