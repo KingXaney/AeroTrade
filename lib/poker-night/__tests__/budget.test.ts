@@ -53,13 +53,15 @@ const pid = (i: number): string => `Pq3x9Zk2L${String(i).padStart(2, '0')}`;
 // and jacks the side pots, tens the two deep stacks' war; in PLO the same pairs in four-card hands,
 // none of which makes a straight or a flush on this board (two of a suit at most, and no 4 with a 6,
 // no 6 with a 9, no ace with a 4 in one hand).
+const FOUR_EACH = {0: '4c4d2h2s', 1: 'AhAdKhQh', 2: 'KsKdJh9d', 3: 'QsQdJd9c', 4: 'JsJcTd9s', 5: '4h4s3c3d', 6: '6c6d8d8h', 7: 'TcThKcQc', 8: '6s6hAs7c'};
 const HOLES: Record<Variant, Record<number, string>> = {
     holdem: {0: '4c4d', 1: 'AhAd', 2: 'KhKd', 3: 'QhQd', 4: 'JhJd', 5: '4h4s', 6: '9c9d', 7: 'TcTd', 8: '6s6h'},
     // Texas hold'em's hands with a third card each, the one thrown away.
     'triple-t': {0: '4c4d2h', 1: 'AhAd3c', 2: 'KhKd2s', 3: 'QhQd3d', 4: 'JhJd2d', 5: '4h4s3s', 6: '9c9d5h', 7: 'TcTd6c', 8: '6s6h5d'},
-    plo: {
-        0: '4c4d2h2s', 1: 'AhAdKhQh', 2: 'KsKdJh9d', 3: 'QsQdJd9c', 4: 'JsJcTd9s', 5: '4h4s3c3d', 6: '6c6d8d8h', 7: 'TcThKcQc', 8: '6s6hAs7c',
-    },
+    plo: FOUR_EACH,
+    // The chicken id deals four as PLO does. Nothing here builds its table: no deploy deals it yet
+    // (config.ENABLED), and its heaviest table is measured in the commit that first does.
+    chicken: FOUR_EACH,
 };
 
 // A short stack's way all in: in Texas hold'em the all-in; in PLO a raise to the most the pot limit

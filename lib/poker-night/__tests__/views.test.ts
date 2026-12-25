@@ -28,6 +28,7 @@ import {playerAt} from '@/lib/poker-night/reveal';
 import type {PlayerMeta, Presence, ViewMeta} from '@/lib/poker-night/view-types';
 import {mulberry32} from '@/lib/random';
 import {A, C, F, R, X, actBy, actorPid, cards, deal, moves, nowOf, ok, play, randomNight, runOut, T0, table} from './fixtures';
+import {dealChicken, THIRD_BOARD} from './chicken-hands';
 
 // Its sweeps run thousands of layouts or hands: ample on a laptop, slower on a CI runner.
 vi.setConfig({testTimeout: 30_000});
@@ -465,6 +466,38 @@ describe('the client\'s legal moves', () => {
         }
         expect(compared).toBeGreaterThan(150);
         expect(capped).toBeGreaterThan(20);
+    });
+
+    it('offer a stored chicken hand the pot limit\'s moves, the server\'s own, at turns where the cap is under the stack', () => {
+        // Chicken as a rollback leaves it (./chicken-hands): nothing deals it, so no seeded night above
+        // holds a hand of it. Stacks of 1,000, blinds of 10 and 20: at each turn the page offers what the
+        // server takes, a raise to the bet to call plus the pot after the call and no further.
+        const offered = (s: TableState) => {
+            const seat = s.hand!.actor!;
+            const server = legalFor(snapshotFromState(s), seat);
+            expect(server).not.toBeNull();
+            const client = legalFor(snapshotFromView(publicView(s)), seat);
+            expect(client).toEqual(server);
+            expect(legalFor(snapshotFromView(wireView(s, meta(s))), seat)).toEqual(server);
+            expect(snapshotFromView(publicView(s))).toMatchObject({limit: 'pot-limit', pot: snapshotFromState(s).pot});
+            // The cap is under what the seat could put in: no limit would offer more.
+            expect(client!.raise!.max).toBeLessThan(s.hand!.seats.find((p) => p.seat === seat)!.streetBet + s.seats[seat]!.stack);
+            return client!.raise;
+        };
+        let s = dealChicken([1000, 1000, 1000], THIRD_BOARD);
+        expect(publicView(s).hand!.variant).toBe('chicken');
+        // The button: 20 to call into 30. To 20 + (30 + 20) = 70.
+        expect(offered(s)).toEqual({kind: 'raise', min: 40, max: 70});
+        s = moves(s, R(70));
+        // The small blind, 10 in: 60 to call into 100. To 70 + (100 + 60) = 230.
+        expect(offered(s)).toEqual({kind: 'raise', min: 120, max: 230});
+        // Both blinds call, and on the flop the pot is 210: a bet of at most that.
+        s = moves(s, C, C);
+        expect(s.hand!.street).toBe('flop');
+        expect(offered(s)).toEqual({kind: 'bet', min: 20, max: 210});
+        s = moves(s, R(210));
+        // The big blind: 210 to call into 420. To 210 + (420 + 210) = 840.
+        expect(offered(s)).toEqual({kind: 'raise', min: 420, max: 840});
     });
 });
 

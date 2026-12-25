@@ -1,10 +1,11 @@
 'use client';
 
-// PLO's board count, under the game when PLO is picked: one to three boards as far as this deploy
-// deals them (lib/poker-night/lobby boardChoices), three 44 px choices side by side, each named "One
-// board", "2 boards" and so on (MODE_COPY.boardsValue), with what more boards do in a line under
-// them. Nothing for a game with one board only. The lobby's start form and the host drawer's Game
-// section both draw it; a change there applies from the next hand.
+// The board count, under the game, for a game that offers a choice of boards (PLO: one to three, as
+// far as this deploy deals them — lib/poker-night/lobby boardChoices, the rules table's range): three
+// 44 px choices side by side, each named "One board", "2 boards" and so on (MODE_COPY.boardsValue),
+// with what more boards do in a line under them. Nothing for a game that runs one count only, so the
+// forms draw it under every game. The lobby's start form and the host drawer's Game section both
+// draw it; a change there applies from the next hand.
 
 import ChoiceGroup from "@/components/poker-night/ChoiceGroup";
 import MicroLabel from "@/components/primitives/MicroLabel";

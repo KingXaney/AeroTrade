@@ -14,6 +14,7 @@
 
 import {parseCard, type Card} from "@/lib/poker/cards";
 import {evaluateCards} from "@/lib/poker/evaluator";
+import {GAMES} from "@/lib/poker-night/games";
 import {bestOmaha, describeHand, type HandDescription} from "@/lib/poker-night/hand-name";
 
 // The ten rankings, strongest first: the order the guide lists them in and HANDS_COPY.categories
@@ -80,7 +81,8 @@ export const KICKER_EXAMPLE: {
 // hand play with exactly three from the board — so this hand plays as a pair of aces. `plays` is the
 // five cards that play (three from the board, then the two in hand: hand-name.bestOmaha's order),
 // lifted on the page; `description` what they make.
-export const PLO_EXAMPLE: {hole: readonly Card[]; board: readonly Card[]; plays: readonly Card[]; description: HandDescription} = (() => {
+export type GuideExample = {hole: readonly Card[]; board: readonly Card[]; plays: readonly Card[]; description: HandDescription};
+export const PLO_EXAMPLE: GuideExample = (() => {
     const hole = cards('Ah Ac 7s 3d');
     const board = cards('Kh 9h 6h 2h Jc');
     const best = bestOmaha(hole, board);
@@ -91,15 +93,21 @@ export const PLO_EXAMPLE: {hole: readonly Card[]; board: readonly Card[]; plays:
 // pair's `makes` covers both hands, and each hand is drawn, and read out, with only its own pair.
 export const cardsThatMake = (hand: readonly Card[], makes: readonly Card[]): Card[] => makes.filter((card) => hand.includes(card));
 
+// The glossary entry a section quotes for the limit its game plays: none for no limit, which a
+// section says nothing of.
+const LIMIT_TERM = {'no-limit': null, 'pot-limit': 'pot-limit'} as const;
+
 // The games the guide explains, in the order it lists them, each with the glossary entry its section
-// quotes and the anchor that section carries (/poker-night?tab=hands#texas-holdem, #plo, #triple-t).
-// PLO's section quotes the pot limit's entry too (`limit`); Triple T plays no limit, as Texas
-// hold'em does once its throw-away is over.
-export const GUIDE_GAMES = [
-    {id: 'holdem', term: 'texas-holdem', anchor: 'texas-holdem', limit: null},
-    {id: 'plo', term: 'omaha', anchor: 'plo', limit: 'pot-limit'},
-    {id: 'triple-t', term: 'triple-t', anchor: 'triple-t', limit: null},
+// quotes, the anchor that section carries (/poker-night?tab=hands#texas-holdem, #plo, #triple-t) and
+// the hand its section draws, when it has one (`example`: PLO's). The limit a section quotes
+// (`limit`) is read off the game's row of the rules table: PLO's pot limit; Triple T plays no limit,
+// as Texas hold'em does, once its throw-away is over.
+const GUIDE_ROWS = [
+    {id: 'holdem', term: 'texas-holdem', anchor: 'texas-holdem', example: null},
+    {id: 'plo', term: 'omaha', anchor: 'plo', example: PLO_EXAMPLE},
+    {id: 'triple-t', term: 'triple-t', anchor: 'triple-t', example: null},
 ] as const;
+export const GUIDE_GAMES = GUIDE_ROWS.map((row) => ({...row, limit: LIMIT_TERM[GAMES[row.id].limit]}));
 export type GuideGame = (typeof GUIDE_GAMES)[number]['id'];
 export type GuideGameEntry = (typeof GUIDE_GAMES)[number];
 

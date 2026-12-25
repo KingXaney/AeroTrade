@@ -3,13 +3,16 @@
 // settings to them. Pure and client-safe — the host drawer validates with the same schemas.
 
 import {z} from 'zod';
+import {boardsFor, cardsFor, GAMES, type GameRules} from '@/lib/poker-night/games';
 import type {GameConfig, RoomSettings, Variant} from '@/lib/poker-night/types';
 
 // A stored state field never changes meaning without bumping this and adding a migration
 // (lib/poker-night/migrate.ts). Version 2 landed at once every stored field the modes (PLO, Triple
 // T), leaving after a hand, the host-approved buys and the asks to see a hand need, so the phases
-// after it only switch behaviour on.
-export const STATE_VERSION = 2;
+// after it only switch behaviour on. Version 3 is the same fields: it adds the chicken id to the
+// games a state may name, and a pot's parts are read by their kind from it on
+// (docs/specs/2026-12-22-poker-night-chicken-and-drawmaha.md, "Versions").
+export const STATE_VERSION = 3;
 
 // Index orders the stored log, ledger and ask tuples rely on: append only, never reorder.
 export const STREETS = ['preflop', 'flop', 'turn', 'river'] as const;
@@ -20,15 +23,24 @@ export const ENTRY_FLAGS = {allIn: 1, timeout: 2, auto: 4} as const;
 // one who asked, shown to everyone, a no, or left unanswered (taken as a no).
 export const ASK_ANSWERS = ['waiting', 'shown', 'everyone', 'no', 'expired'] as const;
 
-// The games. A hand deals HOLE_CARDS of its variant and plays PLAYING_CARDS (Triple T throws one
-// away before the betting); only PLO may run more than one board.
-export const VARIANTS = ['holdem', 'plo', 'triple-t'] as const;
-export const HOLE_CARDS = {holdem: 2, plo: 4, 'triple-t': 3} as const;
-export const PLAYING_CARDS = {holdem: 2, plo: 4, 'triple-t': 2} as const;
+// The games a stored state may name. What each one is — its cards, its hand, its limit, its boards —
+// is its row of the rules table (lib/poker-night/games.GAMES, keyed by these ids), and nothing here
+// or anywhere else tells one game from another by its id. The last id, chicken (the game shown as
+// "Chicken": four cards each, three boards), is one a state may name from version 3 and no deploy
+// deals yet: it has its row, and stays out of ENABLED until a hand of it is dealt under test.
+export const VARIANTS = ['holdem', 'plo', 'triple-t', 'chicken'] as const;
 
-// What this deploy deals: Texas hold'em, PLO on one to three boards, and Triple T. The stored shape
-// accepts every variant and board count (lib/poker-night/migrate), so a rollback never closes a live
-// table; only the input paths (checkConfig) and the deal (dealable) are held to this.
+// The table's card counts by game, frozen as the rules table they are read off is: a hand deals
+// HOLE_CARDS of its variant and plays PLAYING_CARDS (Triple T throws one away before the betting).
+const byGame = (read: (rules: GameRules) => number): Readonly<Record<Variant, number>> =>
+    Object.freeze(Object.fromEntries(VARIANTS.map((variant) => [variant, read(GAMES[variant])])) as Record<Variant, number>);
+export const HOLE_CARDS = byGame((rules) => rules.dealt);
+export const PLAYING_CARDS = byGame((rules) => rules.held);
+
+// What this deploy deals: Texas hold'em, PLO on one to three boards, and Triple T — not chicken. The
+// stored shape accepts every variant, on every board count that game runs (lib/poker-night/migrate),
+// so a rollback never closes a live table; only the input paths (checkConfig) and the deal (dealable)
+// are held to this.
 export const ENABLED: {readonly variants: readonly Variant[]; readonly boards: number} = Object.freeze({
     variants: Object.freeze(['holdem', 'plo', 'triple-t'] as Variant[]),
     boards: 3,
@@ -40,8 +52,9 @@ export const ENABLED: {readonly variants: readonly Variant[]; readonly boards: n
 export const DISCARD_MAX_SECONDS = 20;
 export const discardMs = (c: Pick<GameConfig, 'turnSeconds'>): number => Math.min(c.turnSeconds, DISCARD_MAX_SECONDS) * 1000;
 
-// The cards one deal takes: every seat's hole cards and five per board — at most 4·9 + 5·3 = 51.
-export const cardsNeeded = (c: Pick<GameConfig, 'variant' | 'boards' | 'seats'>): number => HOLE_CARDS[c.variant] * c.seats + 5 * c.boards;
+// The cards one deal takes: every seat's hole cards, five per board and the cards the game keeps
+// back (none, for the games so far) — at most 4·9 + 5·3 = 51.
+export const cardsNeeded = (c: Pick<GameConfig, 'variant' | 'boards' | 'seats'>): number => cardsFor(GAMES[c.variant], c.seats, c.boards);
 
 // Asking to see a hand once it completes (engine.ask): one ask waiting per player at a time, at most
 // PER_HAND a hand, each answered within WAIT_MS or taken as a no; after a no the same player may not
@@ -109,8 +122,9 @@ export const KEEP = {APPLIED: 36, LEDGER_EVENTS: 12, LOG_SUMMARY: 200, LOG_TAIL:
 
 const whole = (min: number, max: number) => z.number().int().min(min).max(max);
 
-// A config's fields, bare: input.ts and migrate.ts build their own objects from it (zod cannot
-// .omit() a refined schema), and each refines with refineConfig.
+// A config's fields, bare: input.ts builds its own object from it (zod cannot .omit() a refined
+// schema). The live schema below refines with refineConfig; lib/poker-night/migrate keeps the fields
+// and the rules of the versions before the live one as literals of its own, and reads neither.
 export const GAME_CONFIG_SHAPE = {
     seats: whole(TABLE_LIMITS.seats.min, TABLE_LIMITS.seats.max),
     smallBlind: whole(TABLE_LIMITS.smallBlind.min, TABLE_LIMITS.bigBlind.max),
@@ -127,24 +141,24 @@ export const GAME_CONFIG_SHAPE = {
     boards: z.union([z.literal(1), z.literal(2), z.literal(3)]),
 };
 
-type ConfigFields = Omit<GameConfig, 'variant' | 'boards' | 'rebuys'> & {rebuys: string} & Partial<Pick<GameConfig, 'variant' | 'boards'>>;
-
-// The rules across fields. A v1 config has no variant or boards, so those are checked only when
-// present.
-export const refineConfig = (c: ConfigFields, ctx: z.RefinementCtx): void => {
+// The rules across fields, the game's two among them: the board count, which is one its game runs
+// (games.boardsFor keeps it), and the cards a deal takes. A count outside the game's range has one
+// message, 'plo-only' — the name it had while more than one board was PLO's alone, kept because the
+// sentence a host reads is keyed on it (HOST_COPY.issues, through lobby.configIssueText). A config
+// always names its game here. The versions before the live one — version 1's had none — are checked
+// by rules of their own (lib/poker-night/migrate), not by these.
+export const refineConfig = (c: GameConfig, ctx: z.RefinementCtx): void => {
     const issue = (path: keyof GameConfig, message: string) => ctx.addIssue({code: 'custom', path: [path], message});
     if (c.bigBlind < c.smallBlind) issue('bigBlind', 'below-small-blind');
     if (c.ante > c.bigBlind) issue('ante', 'above-big-blind');
     if (c.buyInMin < c.bigBlind) issue('buyInMin', 'below-big-blind');
     if (c.buyInMax < c.buyInMin) issue('buyInMax', 'below-buy-in-min');
     if (c.buyInMax > Math.min(TABLE_LIMITS.buyIn.bigBlinds * c.bigBlind, TABLE_LIMITS.buyIn.max)) issue('buyInMax', 'above-cap');
-    if (c.variant !== undefined && c.boards !== undefined) {
-        if (c.boards > 1 && c.variant !== 'plo') issue('boards', 'plo-only');
-        if (cardsNeeded({variant: c.variant, boards: c.boards, seats: c.seats}) > 52) issue('seats', 'too-many-cards');
-    }
+    if (boardsFor(c.variant, c.boards) !== c.boards) issue('boards', 'plo-only');
+    if (cardsNeeded(c) > 52) issue('seats', 'too-many-cards');
 };
 
-// What a stored config may hold: every variant and board count, whatever ENABLED says.
+// What a stored config may hold: every variant, on a board count it runs, whatever ENABLED says.
 export const GameConfigSchema = z.strictObject(GAME_CONFIG_SHAPE).superRefine(refineConfig);
 
 export const RoomSettingsSchema = z.strictObject({
@@ -162,8 +176,8 @@ export type Enabled = typeof ENABLED;
 
 // Whether this deploy deals the config's game (ENABLED): a table set to one it does not wait
 // between hands, its config intact, until the host picks one it does (engine.reschedule). Every game
-// is open here today; the gate stays for the deploy that adds one (and a rollback past it), and the
-// tests hand it a narrower list.
+// but chicken is open here today; the gate is what holds that id back until a deploy deals it (and
+// holds through a rollback past one), and the tests hand it a narrower list.
 export const dealable = (c: Pick<GameConfig, 'variant' | 'boards'>, enabled: Enabled = ENABLED): boolean =>
     enabled.variants.includes(c.variant) && c.boards <= enabled.boards;
 
@@ -179,20 +193,29 @@ export const checkConfig = (input: unknown, enabled: Enabled = ENABLED): {ok: tr
     return issues.length > 0 ? {ok: false, issues} : {ok: true, config};
 };
 
+// Whether a name not yet checked is one of the games: only those have a row of the rules table.
+const isGame = (name: unknown): name is Variant => (VARIANTS as readonly unknown[]).includes(name);
+
 // The config with a patch's present fields laid over it; the result still needs checkConfig. A patch
-// that names a game other than PLO and no board count plays one board, so going back to Texas
-// hold'em is never refused for the boards PLO had.
+// that names a game and no board count plays the count that game runs (games.boardsFor: the boards
+// the table had where the game's range holds them, else the nearest in it), so going back to Texas
+// hold'em is never refused for the boards PLO had, and a game that runs three starts on three. A
+// count the patch names itself is laid on as asked, and checked. The patch is not checked yet, so a
+// name that is no game gets no board count here — the rules table has no row to ask — and the check
+// refuses it.
 export const mergeConfig = (config: GameConfig, patch: Partial<GameConfig>): GameConfig => {
     const next = {...config};
     for (const key of Object.keys(patch) as (keyof GameConfig)[]) {
         if (patch[key] !== undefined) (next as Record<keyof GameConfig, unknown>)[key] = patch[key];
     }
-    if (patch.variant !== undefined && patch.variant !== 'plo' && patch.boards === undefined) next.boards = 1;
+    if (patch.variant !== undefined && patch.boards === undefined && isGame(next.variant)) next.boards = boardsFor(next.variant, next.boards);
     return next;
 };
 
 // How long the table shows a result before the next deal may come: a showdown's reveal takes three
-// seconds, plus 1.2 for each side pot and one for each board past the first; an uncontested pot a
-// second and a half. The client's winner choreography runs on the same figure.
-export const revealMs = (result: {showdown: boolean; pots: readonly unknown[]; boards?: number}): number =>
-    result.showdown ? 3000 + 1200 * Math.max(0, result.pots.length - 1) + 1000 * Math.max(0, (result.boards ?? 1) - 1) : 1500;
+// seconds, plus 1.2 for each side pot and one for each board or each part of the pot past the first,
+// whichever is more (the boards light in turn; where the parts are the boards the two are one
+// count); an uncontested pot a second and a half. The client's winner choreography runs on the same
+// figure.
+export const revealMs = (result: {showdown: boolean; pots: readonly unknown[]; boards?: number; parts?: number}): number =>
+    result.showdown ? 3000 + 1200 * Math.max(0, result.pots.length - 1) + 1000 * Math.max(0, Math.max(result.boards ?? 1, result.parts ?? 1) - 1) : 1500;

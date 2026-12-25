@@ -3,19 +3,22 @@
 // Pure; works on the reducer's private copy (a Work).
 //
 // Closing the betting gives the uncalled bet back to its owner (even a folded one: the small blind
-// folding to a short big blind gets its excess back). One player left wins without showing. Short
-// of a full board with two or more in, every live hand is turned face up and the board runs out a
-// street at a time on the clock — every board together. Otherwise the pots are built by
-// contribution level, each split evenly between the boards (the odd chips to the first boards), and
-// each board's part goes to the strongest eligible hand on that board, an odd chip to the first
-// winner left of the button. Every live hand shows at a showdown — no mucking in this version.
+// folding to a short big blind gets its excess back). One player left wins without showing: the pot
+// whole, stored as one part whatever the game. Short of a full board with two or more in, every live
+// hand is turned face up and the board runs out a street at a time on the clock — every board
+// together. Otherwise the pots are built by contribution level, each split evenly between the parts
+// its game pays (lib/poker-night/variants.partsOf; the odd chips to the first parts), and each part
+// goes to the eligible hand strongest for it (partValue), an odd chip to the first winner left of
+// the button. Where a part is a board — Texas hold'em, PLO, Triple T — that is each board's share to
+// the strongest hand on that board; where the pot is one part, the best of any board, it is the pot
+// whole. Every live hand shows at a showdown — no mucking in this version.
 
 import {nextStreet, pushLog, readEntry} from '@/lib/poker-night/betting';
 import {ASK_ANSWERS, ENTRY_KINDS, revealMs, TIMING} from '@/lib/poker-night/config';
 import {cashOut, ledgerRow, recordBuy} from '@/lib/poker-night/ledger';
 import {buildPots, paidParts, uncalled, type Contribution} from '@/lib/poker-night/pots';
 import {eligibleSeats} from '@/lib/poker-night/seats';
-import {handValue} from '@/lib/poker-night/variants';
+import {partsOf, partValue} from '@/lib/poker-night/variants';
 import type {Hand, HandResult, HandSeat, HandSummary, LedgerRow, SettledPot, ShownHand, Work} from '@/lib/poker-night/types';
 
 export const contribsOf = (hand: Hand): Contribution[] =>
@@ -91,8 +94,9 @@ const refundOf = (hand: Hand): {seat: number; amount: number} | null => {
 export const showdown = (w: Work): void => {
     const hand = w.state.hand!;
     const live = hand.seats.filter((p) => !p.folded);
-    // Each live hand's value on each board.
-    const values = hand.boards.map((board) => new Map(live.map((p) => [p.seat, handValue(hand.variant, p.hole, board)])));
+    // Each live hand's value for each part the game's pot is paid in: one map a part.
+    const parts = partsOf(hand.variant, hand.boards.length);
+    const values = parts.map((part) => new Map(live.map((p) => [p.seat, partValue(hand.variant, part, p.hole, hand.boards)])));
     for (const p of live) p.shown = true;
     const pots: SettledPot[] = buildPots(contribsOf(hand)).map((pot) => {
         // A pot with nobody eligible holds only folded chips, which a refund leaves none of.
@@ -147,7 +151,7 @@ export const complete = (w: Work, r: Omit<HandResult, 'completedAt' | 'nets' | '
     const hand = s.hand!;
     const won = new Map<number, number>();
     for (const pot of r.pots) {
-        pot.winners.forEach((board, k) => board.forEach((seat, j) => won.set(seat, (won.get(seat) ?? 0) + pot.shares[k][j])));
+        pot.winners.forEach((part, k) => part.forEach((seat, j) => won.set(seat, (won.get(seat) ?? 0) + pot.shares[k][j])));
     }
     for (const p of hand.seats) {
         const seat = s.seats[p.seat]!;
@@ -169,7 +173,7 @@ export const complete = (w: Work, r: Omit<HandResult, 'completedAt' | 'nets' | '
     hand.result = {
         completedAt: w.at, showdown: r.showdown, refund: r.refund, pots: r.pots, hands: r.hands, showOrder: r.showOrder,
         nets: hand.seats.map((p) => ({seat: p.seat, net: (won.get(p.seat) ?? 0) - p.committed})),
-        revealMs: revealMs({showdown: r.showdown, pots: r.pots, boards: hand.boards.length}),
+        revealMs: revealMs({showdown: r.showdown, pots: r.pots, boards: hand.boards.length, parts: partsOf(hand.variant, hand.boards.length).length}),
     };
     w.hands.push(summarize(hand));
     w.ledgerDirty = true;

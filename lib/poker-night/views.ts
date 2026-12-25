@@ -11,6 +11,7 @@
 import {ASK_SHOWN, answerAt, askChoices, askDeadline, placeOf} from '@/lib/poker-night/asks';
 import {NO_HAND_SNAPSHOT, readEntry, type BettingSnapshot} from '@/lib/poker-night/betting';
 import {ENTRY_KINDS, KEEP} from '@/lib/poker-night/config';
+import {holdsExtra} from '@/lib/poker-night/games';
 import {ledgerEvents} from '@/lib/poker-night/ledger';
 import {buildPots} from '@/lib/poker-night/pots';
 import {handSeatAt, isLive, seatOf} from '@/lib/poker-night/seats';
@@ -81,9 +82,10 @@ const resultView = (state: TableState, hand: Hand, r: HandResult): HandResultVie
     revealMs: r.revealMs, gone: goneSeats(state, hand),
 });
 
-// Triple T: the seats still to throw a card away.
+// The throw-away (Triple T's): the seats still to throw a card away — still in, and holding more
+// cards than the hand's game plays.
 const toDiscard = (hand: Hand): number[] =>
-    hand.phase === 'discard' ? hand.seats.filter((p) => !p.folded && p.hole.length === 3).map((p) => p.seat) : [];
+    hand.phase === 'discard' ? hand.seats.filter((p) => !p.folded && holdsExtra(hand.variant, p.hole.length)).map((p) => p.seat) : [];
 
 const handView = (state: TableState, hand: Hand): HandView => ({
     no: hand.no, variant: hand.variant, phase: hand.phase, street: hand.street, boards: hand.boards.map((b) => [...b]), toDiscard: toDiscard(hand),

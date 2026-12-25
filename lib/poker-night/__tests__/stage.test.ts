@@ -6,13 +6,16 @@
 // the dealer button, moving only when something lands where they are, and inside the box with
 // nothing on the board, a plate or a card where nine seats leave no room; and the winner's banner and
 // the line under it clear of every plate, turned-up hand, the dealer button, the board, the pots and
-// the "+N", on the phones (upright and on their side) and the desktop the QA drives; and a plate's
-// menu opening toward the middle of the table.
+// the "+N", on the phones (upright and on their side) and the desktop the QA drives; the line of a
+// table that deals no next hand given a place at a table of five, seven or eight on a 375 × 667
+// phone whoever is seated, wrapped where it fits no other way and on the felt where the felt has
+// room, and left out — three crowded tables are sampled — only where a search of this file's own
+// finds no room for it either; and a plate's menu opening toward the middle of the table.
 
 import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {describe, expect, it, vi} from 'vitest';
-import {BANK_COPY, FELT_COPY, HAND_COPY, TABLE_COPY} from '@/lib/learn/copy/poker-night';
+import {BANK_COPY, FELT_COPY, HAND_COPY, HOST_COPY, TABLE_COPY} from '@/lib/learn/copy/poker-night';
 import {CHIP_COLUMNS} from '@/lib/poker-night/chips';
 import {PLATE, SEAT_COUNTS, spotToPx} from '@/lib/poker-night/layout';
 import {
@@ -20,7 +23,7 @@ import {
     BOARD_SIDE_GAP, boardAnchor, boardBlock, BOARDS_SHEET_CARD, CARD_RATIO, CASCADE_STEP, CHIP_PX, FELT_RAIL, INDEX_BAND, MULTI_BOARD_MIN,
     feltSpan, fitFor, FLAG_PX, flagRect, flagRoom, flagsOnPlate, handsMeet, insideBox, menuSide, MINI_CARD_PX, MONO_EM, NARROW_STAGE, offset, openSeatPx, overlaps, pieceRect, PLATE_PAD_X, PLATE_SIZE, POT_CLEAR, POT_PILL, POT_PILL_H,
     potCentre, potLayouts, potObstacles, potPillWidth, potPlan, PULSE, resultBannerPlan, SEAT_CARDS_OVER, seatCardsRect, SHOWN_CARD_PX, SHOWN_OFF, SHOWN_STEP, shownHandRect, shownHandWidth, stageLayout, stageOrientation,
-    TABLE_TOP_ROOM, textWidth, TIGHT_BELOW, WIN_POP, winPopRect, wrappedLines,
+    TABLE_TOP_ROOM, textWidth, TIGHT_BELOW, waitingBannerPlan, WIN_POP, winPopRect, wrappedLines,
     type BannerPlan, type BannerSeen, type BannerText, type BetOut, type Fit, type PotNow, type PotPlan, type PotSeen, type Rect, type SeatMarks, type Stage, type WinPop,
 } from '@/lib/poker-night/stage';
 
@@ -768,6 +771,52 @@ const expectClear = (s: Stage, text: BannerText, seen: BannerSeen, label: string
     return plan;
 };
 
+// A table set to a game this build does not deal (components/poker-night/TableScreen), a hand of
+// four on three boards left on its felt — won by a fold (nothing turned up), or shown down with every
+// hand turned up and a line a board — and, for the line under the result, the host's own sentence.
+const NOT_DEALT = HOST_COPY.issues['not-open'];
+const LEFT: Record<'fold' | 'boards', BannerText> = {
+    fold: {winners: [{head: TABLE_COPY.banner('Hana', 40), short: shortWins('Hana'), hand: null}], note: NOT_DEALT},
+    boards: {
+        winners: ['Hana', 'Amy', 'Bo'].map((name, k) => ({head: TABLE_COPY.bannerBoard(k, name, 27), short: {lead: TABLE_COPY.bannerShortBoard(k), name: TABLE_COPY.bannerShortNames([name]), tail: ''}, hand: flush})),
+        note: NOT_DEALT,
+    },
+};
+// That sentence's pill wrapped (BannerPlan.wraps): how many of the pill's 12-on-16 lines it takes at
+// a width, in the compact banner's padding, and how tall that many make it.
+const PILL_CHROME = 2 * (BANNER.compact.pad.x + BANNER.border);
+const pillLines = (w: number): number => wrappedLines(NOT_DEALT.split(' ').map((word) => textWidth(word, BANNER.note.px)), textWidth(' ', BANNER.note.px), w - PILL_CHROME);
+const pillTall = (lines: number): number => 2 * (BANNER.compact.pad.y + BANNER.border) + BANNER.note.line * lines;
+// Every table of `seats` such a hand leaves in `box`: each set of seats taken and each seated viewer —
+// one in `every` of those, in that order, where all of them would take too long — after the fold and
+// after the showdown, the pot and the winners' "+N" still paying out.
+const leftTables = (box: {w: number; h: number}, seats: number, every = 1): {s: Stage; text: BannerText; seen: BannerSeen; label: string}[] => {
+    const all = Array.from({length: seats}, (_, seat) => seat);
+    const tables: {s: Stage; text: BannerText; seen: BannerSeen; label: string}[] = [];
+    let turn = 0;
+    for (let taken = 3; taken < 1 << seats; taken++) {
+        const seated = all.filter((seat) => taken & (1 << seat));
+        if (seated.length < 2) continue;
+        const open = all.filter((seat) => !seated.includes(seat));
+        for (const mine of seated) {
+            if (turn++ % every !== 0) continue;
+            const s = stageLayout(box, seats, mine, 3, {handSize: 4, open});
+            for (const text of [LEFT.fold, LEFT.boards]) {
+                const shown = text === LEFT.fold ? [] : seated.filter((seat) => seat !== mine);
+                const pops: WinPop[] = seated.slice(0, text.winners.length).map((seat) => ({seat, amount: 27}));
+                const pots = potPlan(s, potsOf([27 * pops.length]), {open, shown: seated.filter((seat) => seat !== mine), button: seated[0], bets: seated, now: {shown, bets: [], pops}, handSize: 4});
+                tables.push({
+                    s, text, seen: {open, shown, button: seated[0], pots: pots?.pills ?? [], pops, handSize: 4},
+                    label: `${box.w}×${box.h}, a table of ${seats}, seats ${seated.join()}, viewer ${mine}, ${text === LEFT.fold ? 'a fold' : 'a showdown'}`,
+                });
+            }
+        }
+    }
+    return tables;
+};
+// A felt with room for anything: what the plan finds with no felt to keep to.
+const ANY_FELT = {left: -1e5, top: -1e5, width: 3e5, height: 3e5};
+
 describe("the winner's banner", () => {
     it('in the pause after a hand, never stands over a plate for the pots and "+N" that have left: clear of the table alone where nothing clears them too', () => {
         const text: BannerText = {
@@ -804,6 +853,168 @@ describe("the winner's banner", () => {
         const seen: BannerSeen = {open: [5, 6, 7], shown: [], button: 3, handSize: 2};
         expect(resultBannerPlan(s, text, seen)).toEqual(bannerPlan(s, text, seen));
         expect(resultBannerPlan(s, text, seen).clear).toBe(true);
+    });
+
+    it('on a table that deals no next hand, gives its line a place — the result\'s own, else with the banner clear of the table alone, else wrapped in one of its own, on the felt where the felt has room: at a table of five, seven or eight on a 375 × 667 phone, whoever is seated', () => {
+        // The line of a table set to a game this build does not deal, a hand of four on three boards left
+        // on the felt (LEFT, leftTables): every set of seats taken, every viewer, in the box a
+        // 375 × 667 phone leaves the table.
+        const {fold, boards} = LEFT;
+        const placed = {own: 0, alone: 0, wrapped: 0, felt: 0};
+        const none: Record<number, number> = {5: 0, 7: 0, 8: 0};
+        const box = BANNER_BOXES['375 × 667'][1];
+        // Whether a line lies on the felt inside its rail, rounded ends and all — one flush with an end
+        // of the felt's span too, which rounding may leave a hair past it (a table of five has one).
+        const onFelt = (stage: Stage, piece: NonNullable<BannerPlan['note']>) => {
+            const span = feltSpan(stage, piece.top, piece.height);
+            return span !== null && piece.x - piece.width / 2 >= span[0] - 1e-9 && piece.x + piece.width / 2 <= span[1] + 1e-9;
+        };
+        for (const seats of [5, 7, 8]) for (const {s, text, seen, label} of leftTables(box, seats)) {
+            const plan = waitingBannerPlan(s, text, seen);
+            const paying = resultBannerPlan(s, text, seen);
+            // The result's own plan wherever that has its line.
+            if (paying.note) {
+                expect(plan, label).toEqual(paying);
+                placed.own++;
+                continue;
+            }
+            expect(plan.clear, label).toBe(true);
+            // No room for it at any step: the result's plan as it is.
+            if (!plan.note) {
+                expect(plan, label).toEqual(paying);
+                none[seats]++;
+                continue;
+            }
+            const line = pieceRect(plan.note);
+            const banner = pieceRect(plan.banner);
+            const table = bannerObstacles(s, {...seen, pots: [], pops: []});
+            for (const r of [line, banner]) {
+                expect(insideBox(r, s.box), label).toBe(true);
+                expect(table.findIndex((o) => overlaps(r, o, BANNER.clear - 1)), label).toBe(-1);
+            }
+            expect(overlaps(line, banner), label).toBe(false);
+            if (!plan.wraps) {
+                // The banner and the line where the table alone leaves room for both, the line whole on one.
+                expect(plan, label).toEqual(bannerPlan(s, text, {...seen, pots: [], pops: []}));
+                placed.alone++;
+                continue;
+            }
+            // The banner where the result's plan put it, and the line as tall as its words wrap at its
+            // width: four lines at most.
+            expect(plan.banner, label).toEqual(paying.banner);
+            expect(plan.note.height, label).toBe(pillTall(pillLines(plan.note.width)));
+            expect(plan.note.height, label).toBeLessThanOrEqual(pillTall(4));
+            // On the felt; or, the felt having no room for it, the nearest place there is.
+            if (onFelt(s, plan.note)) placed.felt++;
+            else expect(plan.note, label).toEqual(waitingBannerPlan({...s, felt: ANY_FELT}, text, seen).note);
+            placed.wrapped++;
+        }
+        expect(Math.min(placed.own, placed.alone, placed.wrapped)).toBeGreaterThan(0);
+        // Nobody's seating is left without the line at any of the three. Two were at a table of five and
+        // thirty at one of seven, all after a showdown, while a line of its own was tried with its foot
+        // over the place under the banner or its top under it and never across it: three lines have
+        // their room there with the top two pixels over that place, the box's foot under them.
+        expect(none).toEqual({5: 0, 7: 0, 8: 0});
+        // Most of the wrapped lines are on the felt, and some beside it: the fullest tables' felt has no room.
+        expect(placed.felt).toBeGreaterThan(placed.wrapped / 2);
+        expect(placed.felt).toBeLessThan(placed.wrapped);
+
+        // On the felt first: two players across a table of eight, the hand won by a fold. The nearest place
+        // to the banner is the corner under it beside the felt; the line goes over the boards, on the felt.
+        const empty = [1, 2, 3, 5, 6, 7];
+        const across = stageLayout(box, 8, 4, 3, {handSize: 4, open: empty});
+        const won: WinPop[] = [{seat: 0, amount: 27}];
+        const pot = potPlan(across, potsOf([27]), {open: empty, shown: [0], button: 0, bets: [0, 4], now: {shown: [], bets: [], pops: won}, handSize: 4});
+        const acrossSeen: BannerSeen = {open: empty, shown: [], button: 0, pots: pot?.pills ?? [], pops: won, handSize: 4};
+        const onIt = waitingBannerPlan(across, fold, acrossSeen);
+        const nearest = waitingBannerPlan({...across, felt: ANY_FELT}, fold, acrossSeen);
+        expect([onIt.wraps, nearest.wraps]).toEqual([true, true]);
+        expect([onFelt(across, onIt.note!), onFelt(across, nearest.note!)]).toEqual([true, false]);
+        expect(onIt.banner).toEqual(nearest.banner);
+        expect(Math.abs(nearest.note!.top - onIt.banner.top)).toBeLessThan(Math.abs(onIt.note!.top - onIt.banner.top));
+
+        // No room even so — a 320 × 568 phone, all eight seated and every hand up: the result's plan as it is, no line.
+        const s = stageLayout({w: 308, h: 340}, 8, 0, 3, {handSize: 4});
+        const seen: BannerSeen = {open: [], shown: [1, 2, 3, 4, 5, 6, 7], button: 0, pops: [{seat: 1, amount: 27}], handSize: 4};
+        expect(waitingBannerPlan(s, boards, seen)).toEqual(resultBannerPlan(s, boards, seen));
+        expect(waitingBannerPlan(s, boards, seen).note).toBeNull();
+        // And no line to place, nothing more to find.
+        expect(waitingBannerPlan(s, {...boards, note: null}, seen)).toEqual(resultBannerPlan(s, {...boards, note: null}, seen));
+    });
+
+    it('on a table that deals no next hand, leaves its line out only where no step has room for it, and, where the line lies across the place under the banner whether or not it keeps to the felt, no step clear of that place has room (on the felt it may lie across while a step beside the felt is clear, the felt coming first) — by a search of this test\'s own, the line\'s top every whole pixel both ways from that place, wrapped to one, two, three and four lines: a 568 × 320 phone on its side at a table of five, an 844 × 390 one and the upright 375 × 667 phone at nine', () => {
+        // Whether a pill `w` by `h` with its top at `top` has room: inside the box and BANNER.clear clear
+        // of everything in `avoid`. One that fits anywhere across still fits slid left until it meets the
+        // box's edge or the room kept beside something in its way, so those are the places tried — a hair
+        // in from each, so that rounding never has it touch what it was slid against.
+        const roomAt = (box: {w: number; h: number}, avoid: readonly Rect[], top: number, w: number, h: number): boolean =>
+            top >= 0 && top + h <= box.h && [0, ...avoid.map((o) => o.x + o.w / 2 + BANNER.clear)].some((edge) => {
+                const r: Rect = {x: edge + 1e-9 + w / 2, y: top + h / 2, w, h};
+                return edge >= 0 && r.x + w / 2 <= box.w && avoid.every((o) => !overlaps(r, o, BANNER.clear));
+            });
+        // The nearest step with room for one of `pills`, its top a whole pixel at a time both ways from
+        // `under` for as long as either way is inside the box — of the steps `counts` takes, where it
+        // is given.
+        const nearestRoom = (box: {w: number; h: number}, avoid: readonly Rect[], under: number, pills: readonly {w: number; h: number}[], counts?: (top: number, h: number) => boolean): string | null => {
+            for (let step = 0; under - step >= 0 || under + step <= box.h; step++) for (const by of [-step, step]) for (const {w, h} of pills) {
+                if ((!counts || counts(under + by, h)) && roomAt(box, avoid, under + by, w, h)) return `a pill ${w} × ${h} has room with its top ${step} px ${by < 0 ? 'above' : 'below'} the place under the banner`;
+            }
+            return null;
+        };
+        // Tables where seatings without the line are there to be searched: the smallest phone on its side
+        // at five, every seating; a larger one on its side and the upright phone of the test above at
+        // nine, a seating in four and one in eight.
+        const tables = [[SIDEWAYS['568 × 320'], 5, 1], [POT_BOXES['844 × 390'][0], 9, 4], [BANNER_BOXES['375 × 667'][1], 9, 8]] as const;
+        const found: string[] = [];
+        let across = 0;
+        let feltFirst = 0;
+        for (const [box, seats, every] of tables) {
+            // The pill at its narrowest for each count of lines, no wider than a banner is drawn.
+            const cap = Math.min(box.w * BANNER.capShare, BANNER.capPx);
+            const pills = [1, 2, 3, 4].flatMap((lines) => {
+                let w = PILL_CHROME + 1;
+                while (w <= cap && pillLines(w) > lines) w++;
+                return w <= cap && pillLines(w) === lines ? [{w, h: pillTall(lines)}] : [];
+            });
+            expect(pills.length, `${box.w}×${box.h}: a pill for each count of lines`).toBe(4);
+            let without = 0;
+            for (const {s, text, seen, label} of leftTables(box, seats, every)) {
+                const plan = waitingBannerPlan(s, text, seen);
+                // What a line of its own keeps clear of: the table as it stays, the pots and the "+N" gone,
+                // and the banner; and the place under the banner, where a line's top would be.
+                const avoid = [...bannerObstacles(s, {...seen, pots: [], pops: []}), pieceRect(plan.banner)];
+                const under = plan.banner.top + plan.banner.height + BANNER.note.gap;
+                if (!plan.note) {
+                    without++;
+                    const room = nearestRoom(box, avoid, under, pills);
+                    if (room) found.push(`${label}: no line, and ${room}`);
+                    continue;
+                }
+                // A line of its own lying across that place — its top over it, its foot under it — here
+                // and with no felt to keep to: no step clear of the place has room, on the felt or off it.
+                const liesAcross = (p: BannerPlan) => p.wraps === true && p.note !== null && p.note.top < under && p.note.top + p.note.height > under;
+                if (!liesAcross(plan)) continue;
+                if (!liesAcross(waitingBannerPlan({...s, felt: ANY_FELT}, text, seen))) {
+                    // The felt comes first: across the place on the felt, though off it a step clear of the
+                    // place has room. Not searched below; held here to lie on the felt.
+                    const span = feltSpan(s, plan.note.top, plan.note.height);
+                    expect(span !== null && plan.note.x - plan.note.width / 2 >= span[0] - 1e-9 && plan.note.x + plan.note.width / 2 <= span[1] + 1e-9, `${label}: across the place, on the felt`).toBe(true);
+                    feltFirst++;
+                    continue;
+                }
+                across++;
+                const room = nearestRoom(box, avoid, under, pills, (top, h) => top >= under || top + h <= under);
+                if (room) found.push(`${label}: its line across the place under the banner, and ${room}`);
+            }
+            // Seatings without the line were there to search…
+            expect(without, `${box.w}×${box.h}, a table of ${seats}`).toBeGreaterThan(0);
+        }
+        // …and not one of them has a step with room, nor has a line across the place under the banner,
+        // on the felt and off it alike, a step clear of that place; lines across it were there to search
+        // too, and lines the felt alone kept across it.
+        expect(found.length, found[0]).toBe(0);
+        expect(across).toBeGreaterThan(0);
+        expect(feltFirst).toBeGreaterThan(0);
     });
 
     for (const [size, boxes] of Object.entries(BANNER_BOXES)) for (const handSize of [2, 4]) {
@@ -871,7 +1082,7 @@ describe("the winner's banner", () => {
         const chrome = 2 * (BANNER.compact.pad.x + BANNER.border);
         const w = (text: string) => textWidth(text, BANNER.compact.px, true);
         for (const box of [{w: 363, h: 420}, {w: 308, h: 340}, {w: 562, h: 294}, {w: 442, h: 279}, {w: 364, h: 224}, {w: 378, h: 617}]) for (const n of SEAT_COUNTS) for (const boards of [2, 3]) {
-            const s = stageLayout(box, n, 0, boards);
+            const s = stageLayout(box, n, 0, boards, {handSize: 4});
             const shown = s.seats.filter((p) => p.seat !== 0).map((p) => p.seat);
             for (const name of ['Hana', 'Dinosaur Q.']) for (const amount of [27, 123_456]) {
                 const text: BannerText = {
@@ -897,7 +1108,7 @@ describe("the winner's banner", () => {
         }
         // The finding's phones: a 375 × 667 and a 320 × 568, three boards, every board won by another.
         for (const box of [{w: 363, h: 420}, {w: 308, h: 340}]) {
-            const s = stageLayout(box, 8, 0, 3);
+            const s = stageLayout(box, 8, 0, 3, {handSize: 4});
             const text: BannerText = {
                 winners: ['Hana', 'Amy', 'Bo'].map((name, k) => ({head: TABLE_COPY.bannerBoard(k, name, 27), short: {lead: TABLE_COPY.bannerShortBoard(k), name: TABLE_COPY.bannerShortNames([name]), tail: ''}, hand: flush})),
                 note: TABLE_COPY.nextHandIn(9),
@@ -985,6 +1196,12 @@ describe("the banner's sizes in the stylesheet", () => {
         expect(rule('.pn-banner-line')).toContain(`font-size: ${BANNER.compact.px}px; line-height: ${BANNER.compact.line}px; overflow-wrap: anywhere`);
         // The line's pill: px-3 py-0.5 text-xs, 12 px on 16.
         expect(screen).toMatch(/const PILL = '[^']*\bpx-3 py-0\.5 text-xs\b/);
+        // …and the pill wrapped, a line in a place of its own: the pill's lines in the compact banner's
+        // padding (px-2 for the pill's px-3; 2 px over and under in both).
+        expect(screen).toMatch(/const WRAPPED = cn\(PILL, '(?![^']*\b(?:p[ytblr]?|text|leading)-(?:\d|xs|sm|base|lg|\[))[^']*\bpx-2\b[^']*'\)/);
+        // …and whatever a wrap holds is never wider than the wrap, which is as wide as the plan found.
+        expect(rule('.pn-banner-wrap > *')).toContain('max-width: 100%;');
+        expect([BANNER.compact.pad.x, BANNER.compact.pad.y]).toEqual([8, BANNER.note.pad.y]);
         expect([BANNER.note.pad.x, BANNER.note.pad.y, BANNER.note.px, BANNER.note.line]).toEqual([12, 2, 12, 16]);
         // The chrome border is no wider than the plan allows for.
         const borders = [...css.matchAll(/--chrome-border: (\d+)px/g)].map((m) => Number(m[1]));
@@ -1048,7 +1265,7 @@ const boardRects = (s: Stage): {name: string; r: Rect}[] => s.boards.flatMap((b)
 describe('two and three boards', () => {
     it('keeps every board, numeral, plate, bet line, button and the pot inside the box and apart, the boards on the felt, for every table and viewer', () => {
         for (const box of BOARD_BOXES) for (const n of SEAT_COUNTS) for (const mine of [null, 0, n - 1]) for (const boards of [2, 3]) {
-            const s = stageLayout(box, n, mine, boards);
+            const s = stageLayout(box, n, mine, boards, {handSize: 4});
             const label = `${box.w}×${box.h} ${n} seats, viewer ${mine}, ${boards} boards`;
             expect(s.boards.map((b) => b.index), label).toEqual(Array.from({length: boards}, (_, k) => k));
             const table = rectsOf(s);
@@ -1103,8 +1320,8 @@ describe('two and three boards', () => {
             return n <= 7 ? 20 : 16;
         };
         for (const box of BOARD_BOXES) for (const n of SEAT_COUNTS) for (const boards of [2, 3]) {
-            const narrowest = Math.min(...[0, null].map((mine) => stageLayout(box, n, mine, boards).board.card.w));
-            const s = stageLayout(box, n, 0, boards);
+            const narrowest = Math.min(...[0, null].map((mine) => stageLayout(box, n, mine, boards, {handSize: 4}).board.card.w));
+            const s = stageLayout(box, n, 0, boards, {handSize: 4});
             expect(narrowest, `${box.w}×${box.h} ${n} seats, ${boards} boards`).toBeGreaterThanOrEqual(Math.max(MULTI_BOARD_MIN, floor(box, n)));
             expect(s.board.card.w).toBeLessThanOrEqual(BOARD_CARD_MAX[s.fit]);
             expect(s.board.card.h).toBe(Math.round(s.board.card.w * CARD_RATIO));
@@ -1112,8 +1329,8 @@ describe('two and three boards', () => {
         }
         // The sizes the plan named: a 390 × 630 phone at 28 px or more, a 375 × 469 one at 24.
         for (const n of SEAT_COUNTS) for (const boards of [2, 3]) {
-            expect(stageLayout({w: 390, h: 630}, n, 0, boards).board.card.w).toBeGreaterThanOrEqual(28);
-            expect(stageLayout({w: 375, h: 469}, n, 0, boards).board.card.w).toBeGreaterThanOrEqual(24);
+            expect(stageLayout({w: 390, h: 630}, n, 0, boards, {handSize: 4}).board.card.w).toBeGreaterThanOrEqual(28);
+            expect(stageLayout({w: 375, h: 469}, n, 0, boards, {handSize: 4}).board.card.w).toBeGreaterThanOrEqual(24);
         }
     }, 120_000);
 
@@ -1124,6 +1341,32 @@ describe('two and three boards', () => {
             expect([s.board.arrangement, s.board.labels, s.boards]).toEqual(['row', false, [{index: 0, x: s.board.x, y: s.board.y, w: s.board.w, h: s.board.h, label: null}]]);
         }
     });
+
+    it('keeps several boards clear of the hands its caller names — the cards the game holds — and never takes that count from the boards', () => {
+        // How many cards a hand turns up is the table's to say, on several boards as on one: said, it is
+        // what the boards keep clear of; unsaid, it is two. Several boards are no game's name.
+        let roomier = 0;
+        for (const box of [{w: 363, h: 420}, {w: 308, h: 340}, SIDEWAYS['667 × 375']]) for (const n of SEAT_COUNTS) for (const mine of [0, null]) for (const boards of [2, 3]) {
+            const label = `${box.w}×${box.h} ${n} seats, viewer ${mine}, ${boards} boards`;
+            const [two, four] = [2, 4].map((handSize) => stageLayout(box, n, mine, boards, {handSize}));
+            expect(stageLayout(box, n, mine, boards), label).toEqual(two);
+            for (const [count, s] of [[2, two], [4, four]] as const) {
+                if (!s.board.handsClear) continue;
+                for (const p of s.seats) {
+                    if (mine !== null && p.slot === 0) continue;
+                    expect(overlaps(s.board, shownHandRect(p, s, count)), `${label}: the boards and seat ${p.seat}'s hand of ${count}`).toBe(false);
+                }
+            }
+            if (two.board.card.w > four.board.card.w) roomier++;
+        }
+        // Hands of two leave the boards more room than hands of four do, somewhere on these phones.
+        expect(roomier).toBeGreaterThan(0);
+        // The page names the count — its game's, the cards a hand of it holds at the end — so the
+        // stage's own two never stands in for PLO's four.
+        const screen = readFileSync(fileURLToPath(new URL('../../../components/poker-night/TableScreen.tsx', import.meta.url)), 'utf8');
+        expect(screen).toContain('const handSize = PLAYING_CARDS[game.variant];');
+        expect(screen).toContain('stageLayout(box, seatCount, mySeat, boardCount, {handSize, prefer, open})');
+    }, 120_000);
 
     it("builds a block of boards stacked, side by side or cascaded, with a numeral at each board's left", () => {
         for (const fit of ['tight', 'compact', 'comfortable'] as const) for (const n of [2, 3]) for (const labels of [true, false]) {
@@ -1197,7 +1440,7 @@ describe('two and three boards', () => {
     }, 120_000);
 
     it("sends a board's share of the pots from its numeral, else its left end", () => {
-        const s = stageLayout({w: 1428, h: 705}, 6, 0, 3);
+        const s = stageLayout({w: 1428, h: 705}, 6, 0, 3, {handSize: 4});
         expect(s.board.labels).toBe(true);
         for (const b of s.boards) expect(boardAnchor(s, b.index)).toEqual(b.label);
         const bare = {...s, boards: s.boards.map((b) => ({...b, label: null}))};
@@ -1207,7 +1450,7 @@ describe('two and three boards', () => {
     for (const [size, boxes] of Object.entries({...POT_BOXES, '667 × 375': [SIDEWAYS['667 × 375']], '568 × 320': [SIDEWAYS['568 × 320']]})) {
         it(`finds the pots their place and keeps the banner clear at ${size}, two and three boards, four-card hands up`, () => {
             for (const box of boxes) for (const n of SEAT_COUNTS) for (const mine of [0, null]) for (const boards of [2, 3]) {
-                const s = stageLayout(box, n, mine, boards);
+                const s = stageLayout(box, n, mine, boards, {handSize: 4});
                 const seated = s.seats.map((p) => p.seat);
                 const shown = seated.filter((seat) => seat !== mine);
                 for (const amounts of [POTS[0], POTS[3]]) for (const button of [0, n - 1]) {

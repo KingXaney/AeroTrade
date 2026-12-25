@@ -19,6 +19,16 @@ import {readShown} from '@/lib/poker-night/variants';
 import {
     A, C, F, R, X, actBy, approveOf, cards, checkInvariants, deal, deepFreeze, host, moves, nowOf, ok, pidOf, play, randomNight, runOut, table, T0,
 } from './fixtures';
+import type {Card} from '@/lib/poker/cards';
+import {evaluateCards} from '@/lib/poker/evaluator';
+import {advance, nextDue} from '@/lib/poker-night/clock';
+import {FULL_DECK, shuffleWith} from '@/lib/poker-night/deck';
+import {splitPot} from '@/lib/poker-night/pots';
+import {mulberry32} from '@/lib/random';
+import {
+    asChicken, FOLDED_BEFORE_FLOP, FOLDED_ON_RIVER, SAME_ON_TWO_WINS, SIDE_POT_APART, THIRD_BOARD, THIRD_BOARD_WINS, TIED_ODD_CHIP, type ChickenScript,
+} from './chicken-hands';
+import {dealChicken} from './chicken-hands';
 
 // Its sweeps run thousands of layouts or hands: ample on a laptop, slower on a CI runner.
 vi.setConfig({testTimeout: 30_000});
@@ -527,6 +537,13 @@ describe('the host', () => {
         s = deal(s);
         expect(s.hand!.bigBlind).toBe(50);
         expect(said(s).slice(0, 2)).toEqual(['1:small-blind 25', '2:big-blind 50']);
+    });
+
+    it('refuses a config that names no game the table has rules for, as any other bad config: a refusal, never a throw', () => {
+        const s = deal(three());
+        for (const patch of [{variant: 'stud'}, {variant: 'stud', boards: 2}, {variant: 'toString'}]) {
+            expect(host(s, {op: 'config', patch: patch as never}), JSON.stringify(patch)).toEqual({ok: false, reason: 'bad-config'});
+        }
     });
 
     it('changes the room settings at once', () => {
@@ -1353,5 +1370,235 @@ describe('Triple T', () => {
         expect(r.ok && r.state).not.toBe(s);
         expect(s.hand!.seats[0].hole).toEqual(cards('AhKd7c'));
         expect(reduce(s, throwOf(s, 0, 'Qs')).ok).toBe(false);
+    });
+});
+
+// Chicken as this build meets it (state version 3): no deploy deals it, so a hand of it is one a
+// rollback left on a table — PLO dealt on three boards and relabelled as stored (chicken-hands). It
+// bets as PLO does, and each pot is ONE part: the whole pot to the strongest hand made on any one
+// board, among the seats that may win that pot. Then the table waits: the game is not open, so
+// nothing deals the next hand, and the config stays as it is.
+describe('chicken, a hand a rollback leaves on the table', () => {
+    // Each move in turn, then the run-out's streets: every state held to the invariants.
+    const playOut = ({start, script}: ChickenScript): TableState => {
+        let s = start();
+        checkInvariants(s);
+        for (const move of script) {
+            s = moves(s, move);
+            checkInvariants(s);
+        }
+        while (isLive(s.hand) && s.hand.phase === 'runout') {
+            s = ok(reduce(s, {type: 'deal-street', at: s.hand.nextStreetAt!}), 'deal-street');
+            checkInvariants(s);
+        }
+        return s;
+    };
+    // The hand is over with every chip accounted for, and the table waits as it is: nothing is due,
+    // the clock deals nothing however late it runs, and a deal asked for is refused.
+    const waits = (s: TableState): void => {
+        expect(s.hand!.phase).toBe('complete');
+        expect(conservation(s).ok).toBe(true);
+        expect(s.hand!.variant).toBe('chicken');
+        expect(s.config).toMatchObject({variant: 'chicken', boards: 3});
+        expect(s.status).toBe('playing');
+        expect(s.nextHandAt).toBeNull();
+        expect(nextDue(s)).toBeNull();
+        const later = s.hand!.result!.completedAt + 600_000;
+        const source = {deck: () => [...FULL_DECK], draw: () => 0};
+        expect(advance(s, later, source)).toMatchObject({steps: 0, hands: []});
+        expect(advance(s, later, source).state).toBe(s);
+        expect(reduce(s, {type: 'start-hand', deck: [...FULL_DECK], draw: 0, at: later}).ok).toBe(false);
+    };
+    const shownOf = (s: TableState, seat: number) => readShown(s.hand!.variant, s.hand!.boards, s.hand!.result!.hands.find((h) => h.seat === seat)!);
+    // What a seat's shown hand makes for the pot's one part, with the board that made it.
+    const partOf = (s: TableState, seat: number) => shownOf(s, seat).parts[0];
+
+    it('gives the whole pot to a hand that loses two boards and makes the strongest hand on the third', () => {
+        const s = playOut(THIRD_BOARD_WINS);
+        const result = s.hand!.result!;
+        expect(result.showdown).toBe(true);
+        // One part a pot, the pot whole: nothing is split between the boards.
+        expect(result.pots).toEqual([{amount: 60, eligible: [0, 1, 2], winners: [[0]], shares: [[60]]}]);
+        expect(result.nets).toEqual([{seat: 0, net: 40}, {seat: 1, net: -20}, {seat: 2, net: -20}]);
+        expect(stacks(s).slice(0, 3)).toEqual([1040, 980, 980]);
+        // Every live hand shows. Seat 0's royal flush is board 3's; on boards 1 and 2 seat 1 is stronger.
+        expect(result.hands.map((h) => h.seat)).toEqual([0, 1, 2]);
+        expect(partOf(s, 0).board).toBe(2);
+        expect(partOf(s, 0).value >>> 26).toBe(8);
+        const onBoards = (seat: number) => shownOf(s, seat).reads.map((r) => r.value);
+        expect(onBoards(0)[0]).toBeLessThan(onBoards(1)[0]);
+        expect(onBoards(0)[1]).toBeLessThan(onBoards(1)[1]);
+        // Three boards to light in turn and one part to pay: three seconds and one a board past the first.
+        expect(result.revealMs).toBe(5000);
+        expect(ledgerRow(s, pidOf(0))).toMatchObject({wins: 1, biggestWin: 60});
+        expect(ledgerRow(s, pidOf(1))).toMatchObject({wins: 0, biggestWin: 0});
+        waits(s);
+    });
+
+    it('pays the same cards board by board when the hand is PLO: the game makes the parts, not the cards', () => {
+        let s = deal(three([1000, 1000, 1000], {variant: 'plo', boards: 3}), THIRD_BOARD);
+        s = moves(s, C, C, X, X, X, X, X, X, X, X, X, X);
+        expect(s.hand!.result!.pots).toEqual([{amount: 60, eligible: [0, 1, 2], winners: [[1], [1], [0]], shares: [[20], [20], [20]]}]);
+        expect(s.hand!.result!.revealMs).toBe(5000);
+        // PLO is open: the next hand is timed.
+        expect(s.nextHandAt).not.toBeNull();
+        checkInvariants(s);
+    });
+
+    it('gives the pot once to a hand that makes the same best value on two boards', () => {
+        const s = playOut(SAME_ON_TWO_WINS);
+        const result = s.hand!.result!;
+        expect(result.pots).toEqual([{amount: 60, eligible: [0, 1, 2], winners: [[0]], shares: [[60]]}]);
+        expect(stacks(s).slice(0, 3)).toEqual([1040, 980, 980]);
+        // Three aces on boards 2 and 3 alike: one value, and the first of them the board that made it.
+        const read = shownOf(s, 0);
+        expect(read.reads[1].value).toBe(read.reads[2].value);
+        expect(read.parts).toEqual([{value: read.reads[1].value, best: read.reads[1].best, board: 1}]);
+        waits(s);
+    });
+
+    it('splits a pot between hands tied for the best of any board, the odd chip to the first winner left of the button', () => {
+        const s = playOut(TIED_ODD_CHIP);
+        const result = s.hand!.result!;
+        expect(result.showdown).toBe(true);
+        // Seat 0's straight is board 1's and seat 1's the same straight on board 3: one part, two winners.
+        expect(result.pots).toEqual([{amount: 7, eligible: [0, 1], winners: [[0, 1]], shares: [[4, 3]]}]);
+        expect(partOf(s, 0).value).toBe(partOf(s, 1).value);
+        expect([partOf(s, 0).board, partOf(s, 1).board]).toEqual([0, 2]);
+        expect(stacks(s).slice(0, 3)).toEqual([101, 100, 99]);
+        // The button folded what would have been a full house on board 2: it shows nothing and wins nothing.
+        expect(result.hands.map((h) => h.seat)).toEqual([0, 1]);
+        waits(s);
+    });
+
+    it('pays a side pot to another seat than the main pot\'s, each pot whole to the best of any board among its own seats', () => {
+        const s = playOut(SIDE_POT_APART);
+        const result = s.hand!.result!;
+        expect(result.showdown).toBe(true);
+        expect(result.refund).toBeNull();
+        expect(result.pots).toEqual([
+            {amount: 300, eligible: [0, 1, 2], winners: [[0]], shares: [[300]]},
+            {amount: 400, eligible: [1, 2], winners: [[1]], shares: [[400]]},
+        ]);
+        // The main pot on board 3's royal flush; the side pot, which seat 0 may not win, on board 1's
+        // four nines over board 3's flush.
+        expect([0, 1, 2].map((seat) => partOf(s, seat).board)).toEqual([2, 0, 2]);
+        expect(partOf(s, 1).value).toBeGreaterThan(partOf(s, 2).value);
+        expect(stacks(s).slice(0, 3)).toEqual([300, 400, 200]);
+        expect(result.nets).toEqual([{seat: 0, net: 200}, {seat: 1, net: 100}, {seat: 2, net: -300}]);
+        // A side pot adds 1.2 seconds, the boards past the first two.
+        expect(result.revealMs).toBe(3000 + 1200 + 2000);
+        waits(s);
+    });
+
+    it('settles seeded hands from uneven stacks: every pot whole to the seats strongest on any one board among its own', () => {
+        // Every five of exactly two cards held and exactly three of one board, counted out: the
+        // highest value, by the evaluator alone.
+        const twoAndThree = (hole: readonly Card[], board: readonly Card[]): number => {
+            let top = -1;
+            for (let a = 0; a < hole.length; a++) for (let b = a + 1; b < hole.length; b++) {
+                for (let c = 0; c < 5; c++) for (let d = c + 1; d < 5; d++) for (let e = d + 1; e < 5; e++) {
+                    top = Math.max(top, evaluateCards([hole[a], hole[b], board[c], board[d], board[e]]));
+                }
+            }
+            return top;
+        };
+        const random = mulberry32(53);
+        const upTo = (max: number): number => Math.floor(random() * max);
+        let sidePots = 0;
+        for (let k = 0; k < 150; k++) {
+            const start = table({0: 30 + upTo(500), 1: 30 + upTo(500), 2: 30 + upTo(500), 3: 30 + upTo(500)}, {config: {variant: 'plo', boards: 3}, lastBigBlind: 0});
+            let s = asChicken(ok(reduce(start, {type: 'start-hand', deck: shuffleWith(FULL_DECK, upTo), draw: 0, at: T0}), 'start-hand'));
+            const bought = stacks(s).reduce<number>((sum, stack) => sum + (stack ?? 0), 0) + s.hand!.seats.reduce((sum, p) => sum + p.committed, 0);
+            // Whoever is on the clock raises as far as the pot limit lets them, else calls: all in
+            // from four uneven stacks, so most hands pay side pots.
+            while (isLive(s.hand) && s.hand.phase === 'betting') {
+                const legal = legalFor(snapshotFromState(s), s.hand.actor!)!;
+                s = moves(s, legal.raise ? R(legal.raise.max) : legal.check ? X : C);
+                checkInvariants(s);
+            }
+            s = runOut(s);
+            checkInvariants(s);
+            const hand = s.hand!;
+            const result = hand.result!;
+            expect(result.showdown).toBe(true);
+            const best = new Map(hand.seats.map((p) => [p.seat, Math.max(...hand.boards.map((board) => twoAndThree(p.hole, board)))]));
+            for (const pot of result.pots) {
+                // One part: the seats that may win this pot and make the strongest hand on any board.
+                const top = Math.max(...pot.eligible.map((seat) => best.get(seat)!));
+                expect(pot.winners, `hand ${k}`).toEqual([pot.eligible.filter((seat) => best.get(seat) === top)]);
+                expect(pot.shares, `hand ${k}`).toEqual([splitPot(pot.amount, pot.winners[0])]);
+            }
+            if (result.pots.length > 1) sidePots++;
+            expect(result.pots.reduce((sum, pot) => sum + pot.amount, 0)).toBe(hand.seats.reduce((sum, p) => sum + p.committed, 0));
+            expect(stacks(s).reduce<number>((sum, stack) => sum + (stack ?? 0), 0)).toBe(bought);
+            expect(s.nextHandAt).toBeNull();
+        }
+        // The sweep met what it is for: hands of two pots and more.
+        expect(sidePots).toBeGreaterThan(50);
+    });
+
+    it('stores a pot won by a fold as one part, as every game does', () => {
+        const s = playOut(FOLDED_BEFORE_FLOP);
+        expect(s.hand!.result).toMatchObject({showdown: false, refund: {seat: 1, amount: 10}, hands: [], revealMs: 1500});
+        expect(s.hand!.result!.pots).toEqual([{amount: 20, eligible: [1], winners: [[1]], shares: [[20]]}]);
+        expect(stacks(s).slice(0, 3)).toEqual([990, 1010, 1000]);
+        waits(s);
+        // On the river, every board full: one part still, and nothing shown.
+        const late = playOut(FOLDED_ON_RIVER);
+        expect(late.hand!.result).toMatchObject({showdown: false, refund: {seat: 0, amount: 40}, hands: [], revealMs: 1500});
+        expect(late.hand!.result!.pots).toEqual([{amount: 60, eligible: [0], winners: [[0]], shares: [[60]]}]);
+        expect(late.hand!.seats.some((p) => p.shown)).toBe(false);
+        expect(stacks(late).slice(0, 3)).toEqual([1040, 980, 980]);
+        waits(late);
+    });
+
+    it('is bet at the pot limit: a raise to the bet to call plus the pot after the call, a chip more refused, all in refused past it', () => {
+        // Stacks of 1,000 and blinds of 10 and 20. Each turn's cap is the bet to call plus the pot once
+        // the player has called it, worked out here by hand: no limit would let every one of these
+        // turns go to 1,000.
+        const legal = (s: TableState) => legalFor(snapshotFromState(s), s.hand!.actor!);
+        const refusedPast = (s: TableState, cap: number): void => {
+            const pid = pidOf(s.hand!.actor!);
+            expect(reduce(s, actBy(s, pid, R(cap + 1)))).toEqual({ok: false, reason: 'bad-amount'});
+            // All in is to 1,000 for every seat: past the cap, and no call of everything left.
+            expect(reduce(s, actBy(s, pid, A))).toEqual({ok: false, reason: 'illegal'});
+        };
+        let s = dealChicken([1000, 1000, 1000], THIRD_BOARD);
+        expect(s.hand!.variant).toBe('chicken');
+        checkInvariants(s);
+        // The button, first to act: 20 to call into a pot of 30. To 20 + (30 + 20) = 70.
+        expect(s.hand!.actor).toBe(2);
+        expect(legal(s)).toEqual({fold: true, check: false, call: 20, callAllIn: false, raise: {kind: 'raise', min: 40, max: 70}});
+        refusedPast(s, 70);
+        s = moves(s, R(70));
+        checkInvariants(s);
+        // The small blind, 10 in: 60 to call into a pot of 100. To 70 + (100 + 60) = 230.
+        expect(s.hand!.actor).toBe(0);
+        expect(legal(s)).toEqual({fold: true, check: false, call: 60, callAllIn: false, raise: {kind: 'raise', min: 120, max: 230}});
+        refusedPast(s, 230);
+        s = moves(s, R(230));
+        checkInvariants(s);
+        // The big blind, 20 in: 210 to call into a pot of 320. To 230 + (320 + 210) = 760.
+        expect(s.hand!.actor).toBe(1);
+        expect(legal(s)).toEqual({fold: true, check: false, call: 210, callAllIn: false, raise: {kind: 'raise', min: 390, max: 760}});
+        refusedPast(s, 760);
+        s = moves(s, R(760));
+        checkInvariants(s);
+        // The button again, 70 in: 690 to call into a pot of 1,060. The cap, 760 + (1,060 + 690) =
+        // 2,510, is past its 1,000 now: all in is within the limit, the only raise left, and is taken.
+        expect(s.hand!.actor).toBe(2);
+        expect(legal(s)).toEqual({fold: true, check: false, call: 690, callAllIn: false, raise: {kind: 'raise', min: 1000, max: 1000}});
+        expect(reduce(s, actBy(s, pidOf(2), R(1001)))).toEqual({ok: false, reason: 'bad-amount'});
+        s = moves(s, A);
+        expect(s.hand!.currentBet).toBe(1000);
+        // Both the others call with everything: the three stacks in one pot, seat 0's on board 3's royal flush.
+        s = moves(s, A, A);
+        checkInvariants(s);
+        s = runOut(s);
+        checkInvariants(s);
+        expect(s.hand!.result!.pots).toEqual([{amount: 3000, eligible: [0, 1, 2], winners: [[0]], shares: [[3000]]}]);
+        expect(stacks(s).slice(0, 3)).toEqual([3000, 0, 0]);
+        waits(s);
     });
 });

@@ -10,6 +10,7 @@ import {BANK_COPY, JOIN_COPY, OVERLAY_COPY, REFUSAL_COPY, TABLE_COPY} from '@/li
 import {buyOptions, type BankRow} from '@/lib/poker-night/bank';
 import {parseChips} from '@/lib/poker-night/bet-sizing';
 import {ASKS, checkConfig, mergeConfig} from '@/lib/poker-night/config';
+import {boardsFor} from '@/lib/poker-night/games';
 import {configIssueText, TIMER_PRESETS} from '@/lib/poker-night/lobby';
 import type {AskAnswer, BoardCount, GameConfig, LedgerKind, RebuyPolicy, Variant} from '@/lib/poker-night/types';
 import type {AskBlock, AskView, JoinOutcome, JoinView, MeView, OwnNext, People, PlayerView, Presence, SeatView, TableView} from '@/lib/poker-night/view-types';
@@ -471,8 +472,9 @@ export const checkGameForm = (config: GameConfig, form: GameForm, fields: readon
             case 'rebuys': values.rebuys = form.rebuys; break;
             case 'maxRebuys': values.maxRebuys = form.maxRebuys; break;
             case 'variant': values.variant = form.variant; break;
-            // More than one board is PLO's alone: any other game is one.
-            case 'boards': values.boards = form.variant === 'plo' ? form.boards : 1; break;
+            // The count the form holds where its game runs that many, else the nearest it does: a
+            // count left over from another game is never what is sent (games.boardsFor).
+            case 'boards': values.boards = boardsFor(form.variant, form.boards); break;
         }
     }
     const checked = checkConfig(mergeConfig(config, values));

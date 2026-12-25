@@ -7,8 +7,9 @@
 // is built field by field in lib/poker-night/views.ts.
 //
 // Version 2 (TableView.v, http.PN_PROTOCOL 2): the boards, the game, face-down cards as a count,
-// paid pots board by board without their shares (pots.paidParts rebuilds them), shown hands as
-// their cards alone, and the viewer's own plan to leave, thrown-away card, asks and nudge.
+// paid pots part by part without their shares (pots.paidParts rebuilds them; for Texas hold'em, PLO
+// and Triple T a part is a board, so those read as they always did), shown hands as their cards
+// alone, and the viewer's own plan to leave, thrown-away card, asks and nudge.
 
 import type {Card} from '@/lib/poker/cards';
 import type {ErrorBody} from '@/lib/poker-night/http';
@@ -39,14 +40,18 @@ export type SeatView = {
 export type WireEntry = [seat: number, kind: number, amount: number, to: number, flags: number, street: number];
 
 export type PotView = {amount: number; eligible: number[]};
-// winners[k], shares[k]: board k's part of the pot (lib/poker-night/pots.paidParts).
+// winners[k], shares[k]: part k of the pot (lib/poker-night/pots.paidParts). What a part is, the
+// hand's game says, and a reader asks lib/poker-night/variants.paidAs — a board's share where the
+// game pays board by board, the pot whole where it pays the best of any board or the pot was won
+// without a showdown — never taking k for a board.
 export type SettledPotView = PotView & {winners: number[][]; shares: number[][]};
-// A pot as the result pays it, the main pot first: each board's winners in hand order. The part
-// each board holds and every winner's share follow from the amount (pots.paidParts, the server's
+// A pot as the result pays it, the main pot first: each part's winners in hand order. The chips
+// each part holds and every winner's share follow from the amount (pots.paidParts, the server's
 // own split), so the wire carries neither.
 export type PaidPotView = {amount: number; winners: number[][]};
-// A shown hand on the wire is its cards: the value and the five cards that play on each board
-// follow from them, the game and the boards (variants.readShown runs the server's own functions).
+// A shown hand on the wire is its cards: the value and the five cards that play on each board, and
+// for each part of the pot, follow from them, the game and the boards (variants.readShown runs the
+// server's own functions).
 export type ShownCardsView = {seat: number; cards: Card[]};
 
 export type HandResultView = {

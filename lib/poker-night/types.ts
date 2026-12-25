@@ -46,7 +46,7 @@ export type GameConfig = {
     pauseSeconds: number;
     sitOutAfter: number; // consecutive timeouts that make a player away
     variant: Variant;
-    boards: BoardCount; // more than one for PLO only
+    boards: BoardCount; // a count the game runs (lib/poker-night/games): more than one only where its range holds it
 };
 
 // What everyone sees and the host changes at once.
@@ -114,9 +114,9 @@ export type LogEntry = [seat: number, kind: number, amount: number, to: number, 
 // The same line read back.
 export type HandEntry = {seat: number; street: Street; kind: EntryKind; amount: number; to: number; allIn: boolean; timeout: boolean; auto: boolean; at: number};
 
-// A hand turned face up: its cards. Its value and the five cards that play on each board follow from
-// them and the boards (lib/poker-night/variants.readShown), never stored. A Triple T hand shows the
-// two it kept — never the card thrown away.
+// A hand turned face up: its cards. Its value and the five cards that play — on each board, and for
+// each part of the pot — follow from them and the boards (lib/poker-night/variants.readShown), never
+// stored. A Triple T hand shows the two it kept — never the card thrown away.
 export type ShownHand = {seat: number; cards: Card[]};
 
 export type AskAnswer = (typeof ASK_ANSWERS)[number];
@@ -195,7 +195,7 @@ export type HandSummary = {
 };
 
 export type TableState = {
-    v: 2;
+    v: 3;
     status: TableStatus;
     closing: boolean;
     config: GameConfig;

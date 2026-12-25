@@ -310,9 +310,24 @@ describe('the games', () => {
         });
     });
 
+    it('says a board count only for a game that offers a choice of boards: a three-board Chicken table is just its name', () => {
+        expect(MODE_COPY.label('chicken', 3)).toBe('Chicken');
+        expect(MODE_COPY.spokenLabel('chicken', 3)).toBe('Chicken');
+        // PLO offers one to three, so its count past one is said; a one-board game has none to say.
+        expect([1, 2, 3].map((boards) => MODE_COPY.label('plo', boards))).toEqual(['PLO', 'PLO · 2 boards', 'PLO · 3 boards']);
+        expect([1, 2, 3].map((boards) => MODE_COPY.spokenLabel('plo', boards))).toEqual(['Pot-limit Omaha', 'Pot-limit Omaha, 2 boards', 'Pot-limit Omaha, 3 boards']);
+        expect([MODE_COPY.label('holdem', 1), MODE_COPY.label('triple-t', 1)]).toEqual(["Texas hold'em", 'Triple T']);
+        expect([MODE_COPY.spokenLabel('holdem', 1), MODE_COPY.spokenLabel('triple-t', 1)]).toEqual(["Texas hold'em", 'Triple T poker']);
+        // No game but PLO reads with a count, whatever number reaches the label.
+        for (const variant of VARIANTS) {
+            const counted = [2, 3].some((boards) => MODE_COPY.label(variant, boards) !== MODE_COPY.short[variant] || MODE_COPY.spokenLabel(variant, boards) !== MODE_COPY.spoken[variant]);
+            expect(counted, variant).toBe(MODE_COPY.short[variant] === 'PLO');
+        }
+    });
+
     it('reads as the table prints it', () => {
-        expect(MODE_COPY.short).toEqual({holdem: "Texas hold'em", plo: 'PLO', 'triple-t': 'Triple T'});
-        expect(MODE_COPY.spoken).toEqual({holdem: "Texas hold'em", plo: 'Pot-limit Omaha', 'triple-t': 'Triple T poker'});
+        expect(MODE_COPY.short).toEqual({holdem: "Texas hold'em", plo: 'PLO', 'triple-t': 'Triple T', chicken: 'Chicken'});
+        expect(MODE_COPY.spoken).toEqual({holdem: "Texas hold'em", plo: 'Pot-limit Omaha', 'triple-t': 'Triple T poker', chicken: 'Chicken'});
         expect(MODE_COPY.label('plo', 1)).toBe('PLO');
         expect(MODE_COPY.label('plo', 2)).toBe('PLO · 2 boards');
         expect(MODE_COPY.spokenLabel('plo', 3)).toBe('Pot-limit Omaha, 3 boards');
@@ -326,7 +341,10 @@ describe('the games', () => {
         // The names are the glossary's.
         expect(MODE_COPY.spoken.holdem).toBe(GLOSSARY['texas-holdem'].term);
         expect(MODE_COPY.spoken.plo).toBe(GLOSSARY.omaha.term);
-        expect(MODE_COPY.pick).toEqual({holdem: 'Two cards each. No limit.', plo: 'Four cards each. Pot limit.', 'triple-t': 'Three cards each, one thrown away before the betting.'});
+        expect(MODE_COPY.pick).toEqual({
+            holdem: 'Two cards each. No limit.', plo: 'Four cards each. Pot limit.', 'triple-t': 'Three cards each, one thrown away before the betting.',
+            chicken: 'Three boards, one winner a pot. Pot limit.',
+        });
     });
 });
 
@@ -359,6 +377,8 @@ describe('the lobby and the game card', () => {
         expect(POKER_NIGHT_COPY.title).toBe('Poker night');
         expect(POKER_NIGHT_COPY.subtitle).toBe("Texas hold'em, PLO and Triple T with friends: start a table, share the link, and play for chips.");
         expect([POKER_NIGHT_COPY.quickPlo, POKER_NIGHT_COPY.quickTripleT]).toEqual(['Start PLO', 'Start Triple T']);
+        // Worded before any lobby offers it: the id is stored (config.VARIANTS), not yet dealt (ENABLED).
+        expect(POKER_NIGHT_COPY.quickChicken).toBe('Start Chicken');
         expect(POKER_NIGHT_COPY.note).toBe('Play chips only. No cash value, and nothing is paid out.');
         expect(POKER_NIGHT_COPY.quickStart).toBe('Start a table');
         expect(POKER_NIGHT_COPY.quickStartHint(MODE_COPY.short.holdem, 10, 20, 2000, 8)).toBe(hint);

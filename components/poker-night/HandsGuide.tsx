@@ -27,7 +27,7 @@ import PlayingCard from "@/components/poker-night/PlayingCard";
 import {GLOSSARY} from "@/lib/learn/glossary";
 import {HAND_COPY, HANDS_COPY} from "@/lib/learn/copy/poker-night";
 import type {Card} from "@/lib/poker/cards";
-import {cardsThatMake, guideGames, KICKER_EXAMPLE, PLO_EXAMPLE, RANKING_EXAMPLES, type GuideGame, type GuideGameEntry} from "@/lib/poker-night/hands-guide";
+import {cardsThatMake, guideGames, KICKER_EXAMPLE, RANKING_EXAMPLES, type GuideExample, type GuideGame, type GuideGameEntry} from "@/lib/poker-night/hands-guide";
 import type {CardFaceId} from "@/lib/poker-night/looks";
 import {DEFAULT_PERSONAL_LOOK} from "@/lib/poker-night/personal";
 import {cn} from "@/lib/utils";
@@ -117,14 +117,15 @@ const Ties = ({level, look}: {level: Level; look: Look}) => (
     </section>
 );
 
-// PLO's hand: its four cards and the board's five, each row a picture, the five that play lifted
-// (two from the hand, three from the board), and what they make.
-const PloExample = ({look}: {look: Look}) => (
+// The hand a game's section draws (its row's `example`; PLO's is the one there is): its four cards
+// and the board's five, each row a picture, the five that play lifted (two from the hand, three
+// from the board), and what they make.
+const PloExample = ({example, look}: {example: GuideExample; look: Look}) => (
     <div className="@container space-y-2" data-guide-plo="">
-        {([[HANDS_COPY.ploHand, PLO_EXAMPLE.hole], [HANDS_COPY.ploBoard, PLO_EXAMPLE.board]] as const).map(([label, cards]) => (
+        {([[HANDS_COPY.ploHand, example.hole], [HANDS_COPY.ploBoard, example.board]] as const).map(([label, cards]) => (
             <RowCard key={label} className="flex flex-col gap-1 px-3 py-2.5 @md:flex-row @md:items-center @md:justify-between @md:gap-4">
                 <MicroLabel as="p">{label}</MicroLabel>
-                <Cards cards={cards} makes={PLO_EXAMPLE.plays} look={look}/>
+                <Cards cards={cards} makes={example.plays} look={look}/>
             </RowCard>
         ))}
         <p className="text-xs leading-relaxed text-fg-muted">{HANDS_COPY.ploExample}</p>
@@ -132,7 +133,8 @@ const PloExample = ({look}: {look: Look}) => (
 );
 
 // One game: its name as its glossary entry, the entry's short, the limit it plays by (its entry and
-// short) when that is not no limit, PLO's hand, then what it is like at this table.
+// short) when that is not no limit, the hand its row carries (PLO's), then what it is like at this
+// table.
 const Game = ({game, heading, here, look, scrollMargin}: {game: GuideGameEntry; heading: (id: string, children: ReactNode) => ReactNode; here: boolean; look: Look; scrollMargin?: string}) => {
     const copy = HANDS_COPY.games[game.id];
     return (
@@ -142,7 +144,7 @@ const Game = ({game, heading, here, look, scrollMargin}: {game: GuideGameEntry; 
             {heading(`${game.anchor}-name`, <Term k={game.term}>{copy.name}</Term>)}
             <p className="text-sm leading-relaxed text-fg-soft">{GLOSSARY[game.term].short}</p>
             {game.limit !== null && <p className="text-sm leading-relaxed text-fg-soft"><Term k={game.limit}/>: {GLOSSARY[game.limit].short}</p>}
-            {game.id === 'plo' && <PloExample look={look}/>}
+            {game.example !== null && <PloExample example={game.example} look={look}/>}
             <ul className="list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-fg-soft marker:text-fg-muted">
                 {copy.facts.map((line) => <li key={line}>{line}</li>)}
             </ul>

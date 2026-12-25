@@ -1,0 +1,645 @@
+{
+  "v": 2,
+  "status": "playing",
+  "closing": false,
+  "config": {
+    "seats": 6,
+    "smallBlind": 10,
+    "bigBlind": 20,
+    "ante": 0,
+    "buyInMin": 2000,
+    "buyInMax": 2000,
+    "rebuys": "approve",
+    "maxRebuys": null,
+    "turnSeconds": 30,
+    "pauseSeconds": 5,
+    "sitOutAfter": 2,
+    "variant": "plo",
+    "boards": 3
+  },
+  "configV": 1,
+  "settings": {
+    "name": "Ana's Friday table",
+    "scene": "midnight-lounge",
+    "felt": "royal-blue",
+    "throwables": false,
+    "locked": true,
+    "showToFriends": true
+  },
+  "hostPid": "p0",
+  "seats": [
+    {
+      "pid": "p0",
+      "stack": 4933,
+      "sittingOut": false,
+      "sitOutNext": false,
+      "away": false,
+      "timeouts": 0,
+      "owesPost": false,
+      "leaving": false,
+      "removed": false,
+      "pendingBuy": 0,
+      "leaveAfter": false
+    },
+    {
+      "pid": "p1",
+      "stack": 534,
+      "sittingOut": false,
+      "sitOutNext": false,
+      "away": false,
+      "timeouts": 0,
+      "owesPost": false,
+      "leaving": false,
+      "removed": false,
+      "pendingBuy": 0,
+      "leaveAfter": false
+    },
+    {
+      "pid": "p2",
+      "stack": 1033,
+      "sittingOut": false,
+      "sitOutNext": false,
+      "away": false,
+      "timeouts": 0,
+      "owesPost": false,
+      "leaving": false,
+      "removed": false,
+      "pendingBuy": 0,
+      "leaveAfter": false
+    },
+    {
+      "pid": "p3",
+      "stack": 1300,
+      "sittingOut": false,
+      "sitOutNext": false,
+      "away": false,
+      "timeouts": 0,
+      "owesPost": false,
+      "leaving": false,
+      "removed": false,
+      "pendingBuy": 0,
+      "leaveAfter": false
+    },
+    {
+      "pid": "p4",
+      "stack": 2000,
+      "sittingOut": false,
+      "sitOutNext": false,
+      "away": false,
+      "timeouts": 0,
+      "owesPost": false,
+      "leaving": false,
+      "removed": false,
+      "pendingBuy": 0,
+      "leaveAfter": false
+    },
+    null
+  ],
+  "ledger": [
+    {
+      "pid": "p0",
+      "bought": 5000,
+      "cashedOut": 0,
+      "buys": 0,
+      "events": [
+        [
+          0,
+          0,
+          5000
+        ]
+      ],
+      "hands": 1,
+      "wins": 1,
+      "biggestWin": 1433,
+      "allIns": 1,
+      "peakChips": 5000
+    },
+    {
+      "pid": "p1",
+      "bought": 400,
+      "cashedOut": 0,
+      "buys": 0,
+      "events": [
+        [
+          0,
+          0,
+          400
+        ]
+      ],
+      "hands": 1,
+      "wins": 1,
+      "biggestWin": 534,
+      "allIns": 1,
+      "peakChips": 534
+    },
+    {
+      "pid": "p2",
+      "bought": 900,
+      "cashedOut": 0,
+      "buys": 0,
+      "events": [
+        [
+          0,
+          0,
+          900
+        ]
+      ],
+      "hands": 1,
+      "wins": 1,
+      "biggestWin": 1033,
+      "allIns": 1,
+      "peakChips": 1033
+    },
+    {
+      "pid": "p3",
+      "bought": 1500,
+      "cashedOut": 0,
+      "buys": 0,
+      "events": [
+        [
+          0,
+          0,
+          1500
+        ]
+      ],
+      "hands": 1,
+      "wins": 1,
+      "biggestWin": 1300,
+      "allIns": 1,
+      "peakChips": 1500
+    },
+    {
+      "pid": "p4",
+      "bought": 2000,
+      "cashedOut": 0,
+      "buys": 0,
+      "events": [
+        [
+          0,
+          0,
+          2000
+        ]
+      ],
+      "hands": 1,
+      "wins": 0,
+      "biggestWin": 0,
+      "allIns": 0,
+      "peakChips": 2000
+    }
+  ],
+  "requests": [],
+  "lastBigBlind": 3,
+  "button": 1,
+  "handNo": 1,
+  "turn": 8,
+  "hand": {
+    "no": 1,
+    "startedAt": 1790000000000,
+    "variant": "plo",
+    "button": 1,
+    "smallBlindSeat": 2,
+    "bigBlindSeat": 3,
+    "smallBlind": 10,
+    "bigBlind": 20,
+    "ante": 0,
+    "seats": [
+      {
+        "seat": 2,
+        "pid": "p2",
+        "hole": [
+          32,
+          33,
+          49,
+          10
+        ],
+        "startStack": 900,
+        "committed": 900,
+        "streetBet": 0,
+        "actedAtBet": null,
+        "folded": false,
+        "allIn": true,
+        "shown": true,
+        "pre": null
+      },
+      {
+        "seat": 3,
+        "pid": "p3",
+        "hole": [
+          28,
+          29,
+          45,
+          6
+        ],
+        "startStack": 1500,
+        "committed": 1500,
+        "streetBet": 0,
+        "actedAtBet": null,
+        "folded": false,
+        "allIn": true,
+        "shown": true,
+        "pre": null
+      },
+      {
+        "seat": 4,
+        "pid": "p4",
+        "hole": [
+          50,
+          46,
+          24,
+          20
+        ],
+        "startStack": 2000,
+        "committed": 0,
+        "streetBet": 0,
+        "actedAtBet": null,
+        "folded": true,
+        "allIn": false,
+        "shown": true,
+        "pre": null
+      },
+      {
+        "seat": 0,
+        "pid": "p0",
+        "hole": [
+          40,
+          41,
+          48,
+          11
+        ],
+        "startStack": 5000,
+        "committed": 1500,
+        "streetBet": 0,
+        "actedAtBet": null,
+        "folded": false,
+        "allIn": true,
+        "shown": true,
+        "pre": null
+      },
+      {
+        "seat": 1,
+        "pid": "p1",
+        "hole": [
+          36,
+          37,
+          44,
+          7
+        ],
+        "startStack": 400,
+        "committed": 400,
+        "streetBet": 0,
+        "actedAtBet": null,
+        "folded": false,
+        "allIn": true,
+        "shown": true,
+        "pre": null
+      }
+    ],
+    "deck": [
+      [
+        38,
+        30,
+        15,
+        0,
+        17
+      ],
+      [
+        34,
+        31,
+        13,
+        3,
+        21
+      ],
+      [
+        26,
+        19,
+        9,
+        2,
+        4
+      ]
+    ],
+    "boards": [
+      [
+        38,
+        30,
+        15,
+        0,
+        17
+      ],
+      [
+        34,
+        31,
+        13,
+        3,
+        21
+      ],
+      [
+        26,
+        19,
+        9,
+        2,
+        4
+      ]
+    ],
+    "discards": [],
+    "street": "river",
+    "phase": "complete",
+    "currentBet": 0,
+    "increment": 20,
+    "lastAggressor": null,
+    "actor": null,
+    "deadline": null,
+    "nextStreetAt": null,
+    "log": [
+      [
+        2,
+        1,
+        10,
+        10,
+        0,
+        0,
+        0
+      ],
+      [
+        3,
+        2,
+        20,
+        20,
+        0,
+        0,
+        0
+      ],
+      [
+        4,
+        4,
+        0,
+        0,
+        0,
+        0,
+        1500
+      ],
+      [
+        0,
+        8,
+        70,
+        70,
+        0,
+        0,
+        3000
+      ],
+      [
+        1,
+        8,
+        240,
+        240,
+        0,
+        0,
+        4500
+      ],
+      [
+        2,
+        8,
+        800,
+        810,
+        0,
+        0,
+        6000
+      ],
+      [
+        3,
+        8,
+        1480,
+        1500,
+        1,
+        0,
+        7500
+      ],
+      [
+        0,
+        8,
+        4930,
+        5000,
+        1,
+        0,
+        9000
+      ],
+      [
+        1,
+        6,
+        160,
+        400,
+        1,
+        0,
+        10500
+      ],
+      [
+        2,
+        6,
+        90,
+        900,
+        1,
+        0,
+        12000
+      ],
+      [
+        0,
+        9,
+        3500,
+        1500,
+        0,
+        0,
+        12000
+      ],
+      [
+        4,
+        10,
+        0,
+        0,
+        0,
+        3,
+        17000
+      ]
+    ],
+    "logDropped": 0,
+    "result": {
+      "completedAt": 1790000016500,
+      "showdown": true,
+      "refund": {
+        "seat": 0,
+        "amount": 3500
+      },
+      "pots": [
+        {
+          "amount": 1600,
+          "eligible": [
+            2,
+            3,
+            0,
+            1
+          ],
+          "winners": [
+            [
+              1
+            ],
+            [
+              2
+            ],
+            [
+              0
+            ]
+          ],
+          "shares": [
+            [
+              534
+            ],
+            [
+              533
+            ],
+            [
+              533
+            ]
+          ]
+        },
+        {
+          "amount": 1500,
+          "eligible": [
+            2,
+            3,
+            0
+          ],
+          "winners": [
+            [
+              3
+            ],
+            [
+              2
+            ],
+            [
+              0
+            ]
+          ],
+          "shares": [
+            [
+              500
+            ],
+            [
+              500
+            ],
+            [
+              500
+            ]
+          ]
+        },
+        {
+          "amount": 1200,
+          "eligible": [
+            3,
+            0
+          ],
+          "winners": [
+            [
+              3
+            ],
+            [
+              3
+            ],
+            [
+              0
+            ]
+          ],
+          "shares": [
+            [
+              400
+            ],
+            [
+              400
+            ],
+            [
+              400
+            ]
+          ]
+        }
+      ],
+      "hands": [
+        {
+          "seat": 2,
+          "cards": [
+            32,
+            33,
+            49,
+            10
+          ]
+        },
+        {
+          "seat": 3,
+          "cards": [
+            28,
+            29,
+            45,
+            6
+          ]
+        },
+        {
+          "seat": 0,
+          "cards": [
+            40,
+            41,
+            48,
+            11
+          ]
+        },
+        {
+          "seat": 1,
+          "cards": [
+            36,
+            37,
+            44,
+            7
+          ]
+        },
+        {
+          "seat": 4,
+          "cards": [
+            50,
+            46,
+            24,
+            20
+          ]
+        }
+      ],
+      "showOrder": [
+        2,
+        3,
+        0,
+        1
+      ],
+      "nets": [
+        {
+          "seat": 2,
+          "net": 133
+        },
+        {
+          "seat": 3,
+          "net": -200
+        },
+        {
+          "seat": 4,
+          "net": 0
+        },
+        {
+          "seat": 0,
+          "net": -67
+        },
+        {
+          "seat": 1,
+          "net": 134
+        }
+      ],
+      "revealMs": 7400
+    },
+    "asks": []
+  },
+  "nextHandAt": 1790000023900,
+  "createdAt": 1790000000000,
+  "noAsks": [],
+  "askCooldowns": []
+}

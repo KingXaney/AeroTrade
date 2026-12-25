@@ -5,10 +5,12 @@
 // plate to its bet line (an all-in a bigger push), every bet sweeping into the pots (the middle of
 // their pills, where lib/poker-night/stage.potPlan put them) when a street ends, an uncalled bet going
 // back, and at the end each pot bursting from its own pill into a stream of chips to its winners —
-// split between them by share, side pots first and the main pot last — with two or three boards
-// (PLO) a pot's shares first fly as stacks from its pill to each board's numeral, and each board's
-// stream leaves from there. Each element ends invisible, so under reduced motion nothing flies and
-// the table simply shows where the chips are.
+// split between them by share, side pots first and the main pot last. A pot paid board by board on
+// two or three (PLO) first sends its shares as stacks from its pill to each board's numeral, and
+// each board's stream leaves from there; a pot paid in one part — the best of any board, whatever
+// boards are on the felt — streams straight from its pill (the timeline says which:
+// lib/poker-night/choreography's splits, and each chip's `from`). Each element ends invisible, so
+// under reduced motion nothing flies and the table simply shows where the chips are.
 // data-anim names each flight for a test.
 
 import type {CSSProperties} from "react";
@@ -80,7 +82,8 @@ const ChipFlight = ({stage, pots, anims, handNo}: {stage: Stage; pots: PotPlan |
                 const place = seatAt(chip.seat);
                 if (!place) return null;
                 const from = offset(chip.from === 'board' ? boardAnchor(stage, chip.board) : potOf(chip.pot), place.plate);
-                const amount = a.event.pots.find((p) => p.pot === chip.pot && p.board === chip.board)?.amount ?? 1;
+                // The chips of the part this chip is of: a part is found by its place in its pot, never by a board.
+                const amount = a.event.pots.find((p) => p.pot === chip.pot && p.part === chip.part)?.amount ?? 1;
                 return (
                     <span key={`${a.id}:${chip.key}`} className="pn-fly pn-chip-stream" data-anim="stream" data-pot={chip.pot} data-board={chip.board} data-to={chip.seat}
                           style={fly(place.plate, animVars(a, chip.at, BEAT.STREAM * (a.pace ?? 1), {dx: from.dx, dy: from.dy}))}>

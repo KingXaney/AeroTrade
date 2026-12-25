@@ -68,7 +68,7 @@ const CreateTableForm = ({hostName}: {hostName: string}) => {
                 <MicroLabel as="p">{MODE_COPY.gameLabel}</MicroLabel>
                 <GameChoice value={form.variant} onChange={(variant) => set('variant', variant)} hook="game"/>
             </div>
-            {form.variant === 'plo' && <BoardsChoice variant={form.variant} value={form.boards} onChange={(boards) => set('boards', boards)} hook="boards"/>}
+            <BoardsChoice variant={form.variant} value={form.boards} onChange={(boards) => set('boards', boards)} hook="boards"/>
             <div className="space-y-1.5">
                 <MicroLabel as="label" htmlFor={field('name')}>{POKER_NIGHT_COPY.tableName}</MicroLabel>
                 <TextField id={field('name')} font="body" className="h-11 w-full" value={name} maxLength={TABLE_LIMITS.tableName}

@@ -61,6 +61,7 @@ file before changing that feature.**
 - [poker night](.claude/rules/poker-night.md): the game, the room and the lobby
 - [poker night, the table](.claude/rules/poker-night-table.md)
 - [poker night, the rest](.claude/rules/poker-night-extras.md): the Hands guide, emotes, sounds, looks and awards
+- [poker night, the games](.claude/rules/poker-night-games.md): the one rules table, the board rule and the guard on a game's id
 - [chat](.claude/rules/chat.md)
 - [email](.claude/rules/email.md)
 - [jobs](.claude/rules/jobs.md)

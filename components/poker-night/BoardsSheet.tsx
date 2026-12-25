@@ -1,9 +1,11 @@
 'use client';
 
-// The boards larger (P6): PLO's two or three boards in a sheet, each under its name ("Board 2") at
-// stage.BOARDS_SHEET_CARD px a card — five cards and their gaps fit a 320 px phone — the cards not
-// out yet as faint places, and at a showdown the cards that play lit as on the felt, with who won
-// each board and with what (lib/poker-night/reveal's BoardLook). Opened by tapping the boards on the
+// The boards larger (P6): a hand's two or three boards in a sheet, each under its name ("Board 2")
+// at stage.BOARDS_SHEET_CARD px a card — five cards and their gaps fit a 320 px phone — the cards not
+// out yet as faint places, and at a showdown the cards that play lit as on the felt, with who is
+// listed under each board and with what (lib/poker-night/reveal's BoardLook: whoever won that
+// board's share where the pot is paid board by board; where it is paid whole to the best of any
+// board, each winner under the board that made their hand). Opened by tapping the boards on the
 // felt (components/poker-night/Board), for any viewer; it reads the room and writes nothing. Drawn in
 // the viewer's own card face and colours (room.personal), as the Hands guide is.
 

@@ -13,6 +13,7 @@ import {conservation} from '@/lib/poker-night/ledger';
 import {eligibleSeats, isLive, positions} from '@/lib/poker-night/seats';
 import type {GameConfig, HostOp, Move, PreAction, Reduced, Seat, TableAction, TableState, Variant} from '@/lib/poker-night/types';
 import {mulberry32} from '@/lib/random';
+import {dueProblem} from './always-due';
 
 export const T0 = 1_790_000_000_000;
 
@@ -144,7 +145,8 @@ export const deepFreeze = <T>(value: T): T => {
 
 // What every state must keep, whatever happened: the chips add up, every number is a whole,
 // non-negative chip count where it should be, no card is dealt twice, the actor really has to act,
-// and the state survives a JSON round trip.
+// a live hand always has something due on the clock and the engine takes it (./always-due), and the
+// state survives a JSON round trip.
 export const checkInvariants = (s: TableState): void => {
     const c = conservation(s);
     if (!c.ok) throw new Error(`conservation: ${JSON.stringify(c)}`);
@@ -178,6 +180,10 @@ export const checkInvariants = (s: TableState): void => {
             }
             if (hand.seats.length === 2 && hand.smallBlindSeat !== hand.button) throw new Error('heads-up small blind is not the button');
             for (const p of hand.seats) if (s.seats[p.seat]?.pid !== p.pid) throw new Error('a dealt seat changed hands mid-hand');
+            // Something is always due, of the kind the phase is owed, and the engine takes it: else the
+            // table stalls (./always-due).
+            const stalled = dueProblem(s);
+            if (stalled) throw new Error(stalled);
         }
     }
     const pids = s.seats.filter((x) => x !== null).map((x) => x!.pid);
@@ -241,7 +247,11 @@ export function* randomNight(seed: number, steps: number, variant: Variant = 'ho
             if (due !== null && roll < 0.95) {
                 now = Math.max(now, due) + Math.floor(random() * 500);
                 deepFreeze(s);
-                s = advance(s, now, source).state;
+                // The time is past what is due, so the clock takes a step. It stops without a word at one
+                // the reducer refuses (clock.advance), and the night would go on as if the step were taken.
+                const ran = advance(s, now, source);
+                if (ran.steps === 0) throw new Error(`seed ${seed}, step ${k}: the clock took no step at ${now}, with one due at ${due}`);
+                s = ran.state;
                 yield {state: s, action: 'clock', refused: null};
                 continue;
             }

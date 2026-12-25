@@ -14,7 +14,8 @@ Contracts of this feature that a map cannot show: a part of `AGENTS.md`, kept in
 own so it loads only beside the files its `paths:` name. A `### name` in the text is that
 feature's file in this folder; Shared, owner and the numbered invariants are in `AGENTS.md`;
 the map is `docs/MAP.md`.
-Part 2 of 3: the rest is `.claude/rules/poker-night.md` and `.claude/rules/poker-night-extras.md`.
+Part 2 of 4: the rest is `.claude/rules/poker-night.md`, `.claude/rules/poker-night-extras.md` and
+`.claude/rules/poker-night-games.md`.
 
 - The table, `/play/CODE` (`app/(play)/play/[code]`, a route group with none of the app's shell):
   its layout settles the address before anything streams — a 307 to the canonical code, a real 404
@@ -70,8 +71,8 @@ Part 2 of 3: the rest is `.claude/rules/poker-night.md` and `.claude/rules/poker
   `{name: 'nudge', data: {nudge}}` (`realtime.publishNudge`) when a commit nudged them; the feed
   (`FeedState.nudge`/`knownNudge`, `isBehind`) reads their view then, and `needsPrivate` also asks
   for it as the hand they were dealt completes (who they may ask). `isWire` takes version 2 only
-  and `http.PN_PROTOCOL` is 2, so a page left open across the deploy reloads. The QA seam: a dev
-  server with
+  and `http.PN_PROTOCOL` is 2; a deploy that moves either reloads the pages left open across it;
+  state version 3 moved neither. The QA seam: a dev server with
   `NEXT_PUBLIC_PN_RT_FAKE=1` (run.sh only) lets a page that defines `window.__PN_RT_FAKE__` take its
   messages from it — `qa-poker-night`'s relay builds them with `wireOfRoom` from Mongo and delivers
   them held back, out of order and twice; a production build compiles the seam out.
@@ -95,7 +96,14 @@ Part 2 of 3: the rest is `.claude/rules/poker-night.md` and `.claude/rules/poker
   chips; `BannerPlan.short`), never cutting inside a number or a board's name: the plan names fewer
   winners — fewer boards — before a name is cut, and then only to a letter and an ellipsis. A line
   with no room is not drawn (the top bar says a pause too), and only when no banner fits does it name
-  fewer winners. Both are drawn
+  fewer winners. One line is given more: on a table set to a game this build does not deal
+  (`.claude/rules/poker-night-games.md`), where the result stays on the felt until the host picks
+  another game and the line is the felt's word on why no hand comes, `stage.waitingBannerPlan`
+  places the banner and the line clear of the table alone where the pots and the "+N" left the
+  line no room, else the line in a place of its own, wrapped to four lines at most
+  (`BannerPlan.wraps`: the pill's lines in the compact banner's padding, `TableScreen`'s `WRAPPED`),
+  on the felt (`stage.feltSpan`) where the felt has room for it and beside the felt where it has none.
+  Both are drawn
   top-anchored in a wrap exactly the width found, never wider, from `reveal.bannerLines`' words and
   `stage.BANNER`'s sizes, which `stage.test` holds to the stylesheet and clears at 390, 375 and
   320 px phones and a 1440 px desktop for every seat count and button; `qa-poker-night` measures it
@@ -104,15 +112,18 @@ Part 2 of 3: the rest is `.claude/rules/poker-night.md` and `.claude/rules/poker
   lands, growing from its middle (`.pn-banner-drop`), so on its way in it covers nothing its place
   does not.
 - PLO's two and three boards (P6; `config.ENABLED.boards` 3, PLO alone): each board its own run,
-  every board turned together; each pot split evenly between the boards (`pots.splitBoards`, the odd
-  chips to board 1, then 2) and each board's part to its strongest eligible hand; the wire sends each
-  paid pot's winners board by board and the page rebuilds the shares with `pots.paidParts`.
+  every board turned together; each pot split evenly between its parts — in PLO, as in every game
+  dealt today, a part is a board — (`pots.splitBoards`, the odd chips to board 1, then 2) and each
+  board's part to its strongest eligible hand; the wire sends each paid pot's winners part by part
+  and the page rebuilds the shares with `pots.paidParts`.
   `stage.stageLayout`'s fourth argument lays them out as one block (`stage.board`, each board in
   `stage.boards`) — stacked, side by side or cascaded (`CASCADE_STEP` leaves every card's index
   band, `INDEX_BAND`, in sight), each board's numeral at its left where there is room and it
   costs the cards no more than 8 % (`BOARD_LABEL`, held to the stylesheet; `LABELS_SHARE`) — on the felt and clear of every plate, bet line and
   button, and of every hand of four that may turn up unless that alone deals the cards under 18 px
-  (`board.handsClear`); a second layout sending the bet lines along the rails is kept when it deals
+  (`board.handsClear`; the four is `StageOptions.handSize`, the cards the game holds, which
+  `TableScreen` names and the stage never reads off the count of boards); a second layout sending
+  the bet lines along the rails is kept when it deals
   them larger; where the middle deals them under 18 px, anywhere across the felt that deals them
   larger (`board.x`, the felt's free half). The stage knows the seats nobody sits in
   (`StageOptions.open`, TableScreen's empty seats but a gone player's ghost): a ring alone, no plate,
@@ -127,7 +138,11 @@ Part 2 of 3: the rest is `.claude/rules/poker-night.md` and `.claude/rules/poker
   one line only when one player won every board's share of every pot. The choreography turns each
   street board by board, flies each pot's shares to the boards' numerals (`stage.boardAnchor`)
   before each board's stream, and plays a pay-out that would outlast the result's `revealMs`
-  faster, in proportion (`Scheduled.pace` scales the flights). The dock says each board's kind
+  faster, in proportion (`Scheduled.pace` scales the flights). Each of those reads a pot's part by
+  its kind, never its place in the pot (`variants.paidAs`, `namedBoard`;
+  `.claude/rules/poker-night-games.md`): a pot paid in one part — won without a showdown, or whole
+  to the best hand of any board — is a line a winner and streams straight from its pill, whatever
+  boards are on the felt. The dock says each board's kind
   behind its numeral's badge (`dock.boardStrengths`, `components/poker-night/HandStrength`,
   `.pn-board-num`), each board's part whole on its line and the line breaking only between boards;
   the hand log and the announcer board by board; the boards' count is picked under PLO by

@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {
+    "allIn": {
+      "type": "boolean"
+    },
+    "amount": {
+      "maximum": 9007199254740991,
+      "minimum": 0,
+      "type": "integer"
+    },
+    "at": {
+      "maximum": 9007199254740991,
+      "minimum": -9007199254740991,
+      "type": "integer"
+    },
+    "auto": {
+      "type": "boolean"
+    },
+    "kind": {
+      "enum": [
+        "ante",
+        "small-blind",
+        "big-blind",
+        "post",
+        "fold",
+        "check",
+        "call",
+        "bet",
+        "raise",
+        "refund",
+        "show",
+        "void",
+        "discard"
+      ],
+      "type": "string"
+    },
+    "seat": {
+      "maximum": 9007199254740991,
+      "minimum": -9007199254740991,
+      "type": "integer"
+    },
+    "street": {
+      "enum": [
+        "preflop",
+        "flop",
+        "turn",
+        "river"
+      ],
+      "type": "string"
+    },
+    "timeout": {
+      "type": "boolean"
+    },
+    "to": {
+      "maximum": 9007199254740991,
+      "minimum": 0,
+      "type": "integer"
+    }
+  },
+  "required": [
+    "allIn",
+    "amount",
+    "at",
+    "auto",
+    "kind",
+    "seat",
+    "street",
+    "timeout",
+    "to"
+  ],
+  "type": "object"
+}

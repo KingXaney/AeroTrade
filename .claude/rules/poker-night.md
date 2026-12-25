@@ -18,7 +18,8 @@ Contracts of this feature that a map cannot show: a part of `AGENTS.md`, kept in
 own so it loads only beside the files its `paths:` name. A `### name` in the text is that
 feature's file in this folder; Shared, owner and the numbered invariants are in `AGENTS.md`;
 the map is `docs/MAP.md`.
-Part 1 of 3: the rest is `.claude/rules/poker-night-table.md` and `.claude/rules/poker-night-extras.md`.
+Part 1 of 4: the rest is `.claude/rules/poker-night-table.md`, `.claude/rules/poker-night-extras.md` and
+`.claude/rules/poker-night-games.md`.
 
 - A Texas hold'em table friends share by link, a feature apart from poker (the solver); it reuses
   `lib/poker/cards` and `lib/poker/evaluator` and changes neither. So far it is the pure engine and
@@ -27,15 +28,23 @@ Part 1 of 3: the rest is `.claude/rules/poker-night-table.md` and `.claude/rules
   where a key is set and polling everywhere else, with its looks, emotes and the night's awards;
   the design and the phase still to come are `docs/specs/2026-10-06-poker-night.md`. State version 2
   (the modes work's P4) holds every stored field PLO, multi-board and Triple T need, so a later phase
-  only switches them on: `lib/poker-night/config.ENABLED` (every game now: Texas hold'em, PLO on one
-  to three boards, Triple T; the tests hand `checkConfig`/`dealable` a narrower list) gates
+  only switches them on: `lib/poker-night/config.ENABLED` (Texas hold'em, PLO on one to three boards,
+  Triple T — every game but the id `chicken`, which `config.VARIANTS` holds from state version 3 and
+  nothing deals or offers yet: the groundwork of
+  `docs/specs/2026-12-22-poker-night-chicken-and-drawmaha.md`; the tests hand `checkConfig`/`dealable`
+  a narrower list) gates
   the input paths (`checkConfig`: 'not-open') and the deal (`dealable`: a table set to a game this
   deploy does not deal waits between hands, its config intact), never the stored shape;
   `lib/poker-night/variants` (pure) is each game's evaluation (`handValue`, `bestHand`, Omaha's
-  `hand-name.bestOmaha`), `readShown` (a shown hand read on every board, client and server alike),
-  `limitOf`, `autoDiscard`; a hand keeps its own `variant`, one five-card run per board in `deck`
-  and what is out of each in `boards`, and a pot pays board by board (`winners`/`shares` are
-  `number[][]`, split by `pots.splitBoards`, the odd chips to the first boards).
+  `hand-name.bestOmaha`), `readShown` (a shown hand read on every board and for each part of the
+  pot, client and server alike),
+  `limitOf`, `autoDiscard` — what a game is (its cards, hand rule, limit, boards, step) is its row
+  of the rules table, `lib/poker-night/games.GAMES`, the one place a game's id is tested (part 4,
+  `.claude/rules/poker-night-games.md`); a hand keeps its own `variant`, one five-card run per board in `deck`
+  and what is out of each in `boards`, and a pot pays part by part (`winners`/`shares` are
+  `number[][]`, a list a part, split by `pots.splitBoards`, the odd chips to the first parts): for
+  today's games a part is a board, and a part is read by its kind, never its place in the pot
+  (`variants.partsOf`, `paidAs`; part 4).
 - PLO (P5, one board): four cards each (`config.HOLE_CARDS`), a hand exactly two of them with exactly
   three from the board (`variants.handValue`/`bestHand` over `hand-name.bestOmaha`; never "plays the
   board", `playsBoardFor`), high only. Pot limit is `betting.legalFor`'s, on `BettingSnapshot.limit`
@@ -133,19 +142,49 @@ Part 1 of 3: the rest is `.claude/rules/poker-night-table.md` and `.claude/rules
   would say), and their own `allowAsks`; `PlayerView.nudge` is their nudge count (below).
 - Conservation: Σ stacks + Σ committed to a live hand + Σ cashed out = Σ bought
   (`lib/poker-night/ledger.conservation`), checked after every step of
-  `lib/poker-night/__tests__/simulate.test.ts` (100 seeded nights; `PN_SIM_SEEDS=1000` runs more).
+  `lib/poker-night/__tests__/simulate.test.ts` (100 seeded nights; `PN_SIM_SEEDS=1000` runs more),
+  as is that a live hand always has something due (`clock.nextDue`) of the kind its phase is
+  owed (`lib/poker-night/__tests__/always-due.OWN_DUE`, a row a live phase) and that the engine
+  takes it (`lib/poker-night/__tests__/always-due.dueProblem` hands the step named to
+  `engine.reduce` at its own time: thrown on, refused, answered with the state it was given or
+  with one the same step is still due in — the reducer's untouched copy, where a step stopped
+  early — it fails), else its table stalls; `lib/poker-night/__tests__/always-due.test.ts` steps a
+  closing table, a paused one and one that is both on from the stop to the hand's end.
   Chips are bought only when they land (`recordBuy`), so a pending buy is not yet bought; net is
   chips + cashed out − bought, with chips counting what is in a live pot, steady mid-hand.
 - A stored state field never changes meaning without bumping `STATE_VERSION`
-  (`lib/poker-night/config`, now 2) and adding a step to `lib/poker-night/migrate`: `migrateState`
-  hands a valid version 2 state back as it is, checks a version 1 one against its own frozen shape
-  and steps it (`v1ToV2`: the config's game last, rebuys 'auto' read as 'approve', `leaveAfter` off,
-  ledger times to seconds, a request's time kept, the hand's one board as a run and a
-  board, pots paid on that board, shown hands as their cards), and refuses anything else;
-  `migrateSummary` reads a PokerHand row written before version 2 as today's
-  (`hands-store.readHand`/`readHands`). The version 1 fixtures (`state-v1-corpus.json`,
-  `state-v1-showdown.json`, `summary-v1.json`) are each stepped, held to their invariants and
-  played on in `fixtures-v1.test.ts`. A hand's log, a ledger row's events and a hand's asks are
+  (`lib/poker-night/config`, now 3: version 2's fields, with the id `chicken` among the games a
+  state may name and a pot's parts read by their kind) and adding a step to
+  `lib/poker-night/migrate`: `migrateState` hands a valid version 3 state back as it is; checks a
+  version 2 one against version 2's frozen shape and steps it (`v2ToV3`: the number, nothing else);
+  checks a version 1 one against version 1's and steps it to 2 first (`v1ToV2`: the config's game
+  last, rebuys 'auto' read as 'approve', `leaveAfter` off, ledger times to seconds, a request's time
+  kept, the hand's one board as a run and a board, pots paid on that board, shown hands as their
+  cards); checks what the steps made as version 3; and refuses anything else. A version below the
+  live one is frozen: its schema keeps lists and limits of its own (its games, streets, scenes and
+  felts, its config's ranges and rules) and reads none of `config`'s, so a list that grows never
+  widens it — a state labelled 2 that names `chicken` or holds a hand of five is refused — and only
+  the live schema reads the live lists. `lib/poker-night/__tests__/stored-shapes.test.ts` pins each
+  stored shape whole (its JSON Schema, held to a `shape-*.json` fixture written once:
+  `PN_WRITE_SHAPES=1` writes a pin that is missing and never one that is there, and the test's
+  header says what a failing pin asks for) and bends the baselines for what no print shows (a rule
+  between fields, from both sides; a value of another type at every place a pin names),
+  `stored-v1-step.test.ts` holds version 1's step, of a state and of a PokerHand row, to what the
+  files themselves hold, and `stored-v2-plan.test.ts` takes a stored version 2 document through
+  the store's own plan. `migrate.test.ts` holds each version to its own shape
+  (`fitsVersion`), since the reader also checks an old state as version 3, which would hide a
+  frozen shape grown too wide. That last check stays through every later version: version 1's shape
+  takes what no step can mend (a run short of five cards, a board of two, a pot nobody won), and it
+  alone refuses them. The view's version is its own number (`TableView.v`, still
+  2), so moving the state's reloads no open page — but for a request an instance of the older build
+  answers after the new build's first write to its table: to that build the 3 is newer, so it
+  answers reload and the page waits for its button. `migrateSummary` reads a PokerHand row written
+  before version 2 as today's (`hands-store.readHand`/`readHands`); a row carries no version. The
+  fixtures of versions 1 and 2 — what live tables held, their writers retired
+  (`state-v1-corpus.json`, `state-v1-showdown.json`, `summary-v1.json`; `state-v2-corpus.json`,
+  `state-v2-showdown.json`, `summary-v2.json`) — are each stepped, held to their invariants and
+  played on in `fixtures-v1.test.ts` and `fixtures-v2.test.ts`, a version 2 state coming out equal
+  to its file but for the number. A hand's log, a ledger row's events and a hand's asks are
   stored as number tuples whose kinds index `ENTRY_KINDS`, `LEDGER_KINDS` and `ASK_ANSWERS`,
   append-only lists; `lib/poker-night/__tests__/budget.test.ts` holds the state to 16,000 bytes,
   the room document to 27,200 for what each write reads (30,000 with the emotes) and the wire view

@@ -20,6 +20,7 @@ import {buyOptions} from '@/lib/poker-night/bank';
 import {legalFor, owed} from '@/lib/poker-night/betting';
 import {leaveAfterOf, leftNow, type LeaveAfter} from '@/lib/poker-night/overlays';
 import {sizingFor, type Sizing} from '@/lib/poker-night/bet-sizing';
+import {GAMES, holdsExtra} from '@/lib/poker-night/games';
 import {describeHand, type HandDescription} from '@/lib/poker-night/hand-name';
 import type {Card, Legal, PreAction, Variant} from '@/lib/poker-night/types';
 import {handValue} from '@/lib/poker-night/variants';
@@ -87,14 +88,16 @@ export type DockView = {
 };
 
 // What the viewer's cards make with the board so far, by the hand's game (variants.handValue, the
-// server's own): in Texas hold'em (and Triple T once it holds two) before the flop a pair or the high
-// card; in PLO nothing before the flop — four cards make no hand of their own — then exactly two of
-// them with three from the board. Nothing for cards the game does not play (a Triple T hand of three).
+// server's own), read off its row of the rules table: nothing for cards the game does not play (a
+// Triple T hand of three, held before the throw-away); once the flop is out, the hand they make by
+// the game's rule; before it, a pair or the high card where two cards are a hand of their own (Texas
+// hold'em, and Triple T once it holds two) and nothing where a hand is exactly two of the cards with
+// three from the board (PLO: four cards make no hand of their own).
 export const handStrength = (variant: Variant, hole: readonly Card[] | null, board: readonly Card[]): HandDescription | null => {
-    if (!hole) return null;
-    if (variant === 'plo') return hole.length === 4 && board.length >= 3 ? describeHand(handValue('plo', hole, board)) : null;
-    if (hole.length !== 2) return null;
+    const rules = GAMES[variant];
+    if (!hole || hole.length !== rules.held) return null;
     if (board.length >= 3) return describeHand(handValue(variant, hole, board));
+    if (rules.handRule !== 'any-five' || hole.length !== 2) return null;
     const [a, b] = [rankOf(hole[0]), rankOf(hole[1])];
     return a === b ? {category: 1, ranks: [a]} : {category: 0, ranks: [Math.max(a, b), Math.min(a, b)]};
 };
@@ -146,8 +149,10 @@ export const dockView = (view: PlayerView): DockView => {
     // Early choices: a hand being bet, someone else to act, the viewer still in it with chips.
     const canPre = !myTurn && hand?.phase === 'betting' && seat !== null && seatView?.state === 'in-hand' && dealtIn;
     const pre = canPre ? {options: preOptions(owed(snapshot, seat)), selected: view.me.pre} : null;
-    // Triple T's throw-away: everyone dealt in and still in throws at once.
-    const pending = !!hand && hand.phase === 'discard' && seat !== null && hand.toDiscard.includes(seat) && view.me.hole?.length === 3;
+    // The throw-away (Triple T's): everyone dealt in and still in throws at once. Still to throw:
+    // named so by the table, and holding more cards than the hand's game plays.
+    const pending = !!hand && hand.phase === 'discard' && seat !== null && hand.toDiscard.includes(seat)
+        && view.me.hole !== null && holdsExtra(hand.variant, view.me.hole.length);
     const discard: DockDiscard | null = hand?.phase === 'discard' && seat !== null && dealtIn && !folded ? {
         pending, cards: pending ? [...view.me.hole!] : null, thrown: view.me.discard, deadline: hand.deadline,
         waiting: hand.toDiscard.filter((s) => s !== seat).length,
