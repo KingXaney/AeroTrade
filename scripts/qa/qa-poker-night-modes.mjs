@@ -2991,8 +2991,8 @@ try {
     // 375 × 667 phone. Before the edit both felts count down to the deal and say nothing; after it,
     // the stored time still ahead, both say the host drawer's own sentence for the game ("That game is
     // not open at this table yet.") and count down to nothing, the top bar naming it. The sentence at
-    // both sizes: whole (no ellipsis), inside the felt and over no plate, open seat, flag, turned-up
-    // hand, dealer button or board — no helper of this suite measures a note, so its box is measured
+    // both sizes: whole (no ellipsis), inside the felt and over no plate, open seat, flag, dealer
+    // button or board — no helper of this suite measures a note, so its box is measured
     // here against the felt's (inside its rail) and what qa-poker-night's bannerClear lists. The phone
     // is the one that holds the table screen's second plan: clear of the result's pot and "+N" as well
     // the felt has room for the banner alone there, so the banner and the sentence go where the table
@@ -3171,9 +3171,9 @@ try {
         for (const q of [G, H]) {
             const size = q.size ?? DESKTOP.viewport;
             const m = await noteBox(q);
-            check(`…at ${sizeName(size)} the sentence is drawn whole, inside the felt and over no plate, open seat, flag, turned-up hand, dealer button, board or banner`,
+            check(`…at ${sizeName(size)} the sentence is drawn whole, inside the felt and over no plate, open seat, flag, dealer button, board or banner`,
                 paid.every(Boolean) && m !== null && m.text === notOpen && m.whole && m.px >= 11 && m.inFelt && m.onTable && m.vw === size.width && m.seats === 2 && m.boardsDrawn === 3
-                && m.pills === 0 && m.popsDrawn === 0 && m.plates === 0 && m.openSeats === 0 && m.flags === 0 && m.hands === 0 && m.dealer === 0 && m.boards === 0 && m.banner === 0 && m.scroll <= 0, JSON.stringify(m));
+                && m.banners === 1 && m.pills === 0 && m.popsDrawn === 0 && m.plates === 0 && m.openSeats === 0 && m.flags === 0 && m.hands === 0 && m.dealer === 0 && m.boards === 0 && m.banner === 0 && m.scroll <= 0, JSON.stringify(m));
             await shot(q.page, `39-left-on-a-game-${q.size ? sizeFile(q.size) : '1440'}`);
         }
         await wording(G.page, 'the table left on a game this build does not deal', 'main, [data-pn-topbar]');

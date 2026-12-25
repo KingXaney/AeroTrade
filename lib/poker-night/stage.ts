@@ -1066,8 +1066,9 @@ const widestIn = (spans: readonly Span[], allowed: readonly Span[] | null): numb
 // line under it in its column (its height and width), or none.
 type Shape = {height: (w: number) => number; widest: number; least: number; note: {h: number; w: number} | null};
 // What a shape is placed near: a centre line and a span of height (the board's, from its lit cards'
-// top to its foot; or one line, under the banner, for the line on its own).
-type Anchor = {x: number; top: number; bottom: number};
+// top to its foot; or one line, under the banner, for the line on its own). `across` marks a line
+// the shape may lie over (wrappedNote's second search alone).
+type Anchor = {x: number; top: number; bottom: number; across?: boolean};
 type Placed = {x: number; top: number; w: number; h: number};
 
 // The place for a shape nearest `anchor`, its edge `gap` px up or down from the anchor's span — a
@@ -1075,7 +1076,10 @@ type Placed = {x: number; top: number; w: number; h: number};
 // it can be there up to its widest (a narrower compact banner wraps taller, so the width settles in a
 // few steps). The cost: the gap, twice the distance across, the height wrapping added, and a pixel
 // off the preferred side. Null when no gap has room. `within` narrows the room, band by band, to the
-// span it names (the felt's, feltSpan), a band it has none for having no room.
+// span it names (the felt's, feltSpan), a band it has none for having no room. Going up, the edge is
+// the shape's foot (with a line under it, the line's) — except over an anchor it may lie `across`,
+// where it is the shape's top, so the shape lies over the anchor's line while the gap is less than
+// its height.
 const placeShape = (shape: Shape, avoid: readonly Rect[], box: Box, anchor: Anchor, prefer: 'up' | 'down' | null,
                     within?: (top: number, h: number) => Span | null): Placed | null => {
     const gapUnder = BANNER.note.gap;
@@ -1086,7 +1090,7 @@ const placeShape = (shape: Shape, avoid: readonly Rect[], box: Box, anchor: Anch
         let w = shape.widest;
         for (let step = 0; step < 8 && w >= shape.least; step++) {
             const h = shape.height(w);
-            const top = side === 'down' ? anchor.bottom + gap : anchor.top - gap - h - extra;
+            const top = side === 'down' ? anchor.bottom + gap : anchor.across ? anchor.top - gap : anchor.top - gap - h - extra;
             if (top < 0 || top + h + extra > box.h) return;
             const span = within ? within(top, h + extra) : undefined;
             if (span === null) return;
@@ -1276,8 +1280,16 @@ export const resultBannerPlan = (stage: Stage, text: BannerText, seen: BannerSee
 
 // The line in a place of its own, wrapped: the compact banner's padding round the pill's 12-on-16
 // lines, as many as its width needs (wrappedLines, every word and space estimated no narrower than
-// drawn) and NOTE_LINES at most, as near the place under `banner` as it has room, clear of it and of
-// `avoid` — inside the span `within` names, band by band, when it names one. Null where nothing has room.
+// drawn) and NOTE_LINES at most, clear of `banner` and of `avoid` — inside the span `within` names,
+// band by band, when it names one. Two searches of placeShape's from the place under the banner (a
+// line's top, BANNER.note.gap under its foot), each nearest first. The first is any lone line's: the
+// pill's foot over that place, or its top under it. Where that has no room the second goes `across`
+// the place — the pill's top over it by less than the pill is tall, its foot under it: nearer the
+// banner's foot than a line stands (never nearer than BANNER.clear), or beside the banner. So a line
+// with a place in the first keeps it, and between the two the pill's top has been tried at every
+// whole pixel from that place, both ways, as far as the box goes, as wide there as it has room down
+// to NOTE_LINES lines' narrowest. Null where none of those has room; a place that lies between two
+// such steps, less than a pixel tall, is not found.
 const NOTE_LINES = 4;
 const wrappedNote = (note: string, banner: BannerPiece, avoid: readonly Rect[], box: Box, within?: (top: number, h: number) => Span | null): BannerPiece | null => {
     const n = BANNER.note;
@@ -1290,23 +1302,33 @@ const wrappedNote = (note: string, banner: BannerPiece, avoid: readonly Rect[], 
     let least = widest;
     while (least - 1 > chrome && lines(least - 1) <= NOTE_LINES) least--;
     const under = banner.top + banner.height + n.gap;
-    const at = placeShape({height: (w) => 2 * (pad.y + BANNER.border) + n.line * lines(w), widest, least, note: null}, [...avoid, pieceRect(banner)], box, {x: banner.x, top: under, bottom: under}, null, within);
+    const pill: Shape = {height: (w) => 2 * (pad.y + BANNER.border) + n.line * lines(w), widest, least, note: null};
+    const around = [...avoid, pieceRect(banner)];
+    const at = placeShape(pill, around, box, {x: banner.x, top: under, bottom: under}, null, within)
+        ?? placeShape(pill, around, box, {x: banner.x, top: under, bottom: under, across: true}, null, within);
     return at && {x: at.x, top: at.top, width: at.w, height: at.h};
 };
 
 // The banner on a table that deals no next hand until its host picks another game
 // (components/poker-night/TableScreen: one set to a game this build does not deal). The result stays
 // on the felt for as long as the table waits, and the line under it is the felt's only word on why
-// no hand comes, so it has a place wherever one exists. resultBannerPlan's, where that has its line.
-// Else the banner and the line where the table alone leaves room for both: the pots and the "+N" are
-// gone within a second or two, and the wait is not. Else the banner where resultBannerPlan put it and
-// the line in a place of its own, wrapped (`wraps`): clear of the banner and of the table — as there,
-// not of the pots and the "+N", which may show under it for that second or two — on the felt inside
-// its rail (feltSpan) where the felt has room for it, else beside the felt, as a banner may stand. No
-// room even so, and no line, as for every line: stage.test finds it a place at a table of eight on a
-// 375 × 667 phone for all but a seating in a hundred, and where a smaller screen meets a larger table
-// some seatings still have none: on a 320 px phone from a table of five, up to four in five of them
-// from one of seven; on a phone on its side from seven, at 568 × 320 from five.
+// no hand comes, so it is looked for where no other line is. resultBannerPlan's, where that has its
+// line. Else the banner and the line where the table alone leaves room for both: the pots and the
+// "+N" are gone within a second or two, and the wait is not. Else the banner where resultBannerPlan
+// put it and the line in a place of its own, wrapped (`wraps`, wrappedNote's two searches): clear of
+// the banner and of the table — as there, not of the pots and the "+N", which may show under it for
+// that second or two — on the felt inside its rail (feltSpan) where the felt has room for it, else
+// beside the felt, as a banner may stand. No step of those searches with room, and no line, as for
+// every line. stage.test holds both ends of that: at a table of five, seven or eight on a 375 × 667
+// phone every seating has its line, and where a seating has none (three crowded tables, sampled) a
+// search of the test's own finds no step with room either. Where a smaller screen meets a larger
+// table some seatings still have none: on a 320 px phone from a table of five, up to four in five of
+// them from one of seven; on a 375 px phone at a table of nine, about a third at most; on a phone on
+// its side from eight (up to nearly all at nine at 667 × 375 and 640 × 360), at 568 × 320 from five.
+// Two of the guards below decide nothing today: `!paying.clear` (the one plan that is not clear is
+// bannerPlan's last resort, which always carries its line, so `paying.note` has returned it) and
+// `waiting.clear &&` (the table alone never has less room than the table with its pots and "+N", so
+// past the first guard `waiting` is clear too). They stay for the day either stops being so.
 export const waitingBannerPlan = (stage: Stage, text: BannerText, seen: BannerSeen): BannerPlan => {
     const paying = resultBannerPlan(stage, text, seen);
     if (text.note === null || paying.note || !paying.clear) return paying;

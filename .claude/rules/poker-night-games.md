@@ -167,34 +167,34 @@ Part 4 of 4: the rest is `.claude/rules/poker-night.md`, `.claude/rules/poker-ni
   range, 'plo-only' on the boards, the stored schema's answer coming first — a table set to the
   game waits between hands and no form offers it (`lobby.GAME_CHOICES` is `VARIANTS` filtered by
   `ENABLED`, and `hands-guide.test` holds the guide's games to that list, so the commit that opens
-  a game writes its section). The felt says so with the host's own sentence, the one the drawer's
-  Save gives for that game (`HOST_COPY.issues['not-open']`): `components/poker-night/TableScreen`'s
-  centre note, keyed on `config.dealable` of the table's config while no hand is live and the table
-  is not closed, closing or paused, in all three faces — after a hand this build completed, between
-  two hands with the next deal already timed (the countdown is drawn only under no note, so none
-  counts down to a deal that will not come) and before the first hand. After a hand the sentence is
-  the line under the winner's banner, the last thing the banner's plan places, and on a phone a
-  result leaves a pill that long no room between the side seats. So on such a table
-  `stage.waitingBannerPlan` plans it: the result's own plan where that has the line; else the banner
-  and the line clear of the table alone (the pots and the "+N" go within a second or two, the
-  sentence stays as long as the table waits); else the banner where it was and the line in a place
-  of its own, wrapped to four lines at most (`BannerPlan.wraps`, drawn in the compact banner's
-  padding), clear of the table alone too: on the felt inside its rail where the felt has room for
-  it, else beside the felt, as a banner may stand. That is the felt's best and not a promise:
-  `stage.test` holds it a place at a table of eight on a 375 × 667 phone for all but a seating in a
-  hundred, after a fold and after a showdown with every hand up, and where a smaller screen meets a
-  larger table some seatings still have none, the felt saying nothing after a hand there, as for
-  every line with no room. A one-off sweep of the plan as it landed (a hand of four on three
-  boards, tables of two to nine, every set of seats taken and every seated viewer, after a fold and
-  after a showdown) counts them: on an upright phone none at 390 px, under one in a hundred up to a
-  table of eight at 375 px and about a fifth at most at nine, and at 320 px none up to a table of
-  four, a tenth or so at most at five or six and up to four in five from seven; on a phone on its
-  side none up to a table of six but at 568 × 320, where from five it is most of them (at eight,
-  with those whose line has a place only under a banner that has no clear one itself), and from
-  seven up to a sixth at 844 × 390 and up to nearly all at 667 × 375 and 640 × 360. The host's pick
-  of a
-  game dealt here, in the drawer, plays on from the next deal; `qa-poker-night-modes` holds the note
-  in a browser in all three faces, at 1440 px and on a 375 px phone, after a fold and after a
-  showdown, and the pick. So
-  far that is `chicken`, shown as "Chicken": PLO's cards, hand rule
-  and limit, always three boards, one part. It has its row, and nothing deals it.
+  a game writes its section). So far that is `chicken`, shown as "Chicken": PLO's cards, hand rule
+  and limit, always three boards, one part. It has its row, and nothing deals it. The felt says so
+  with the host's own sentence, the one the drawer's Save gives for that game
+  (`HOST_COPY.issues['not-open']`): `components/poker-night/TableScreen`'s centre note, keyed on
+  `config.dealable` of the table's config while no hand is live and the table is not closed, closing
+  or paused, in all three faces — after a hand this build completed, between two hands with the next
+  deal already timed (the countdown is drawn only under no note, so none counts down to a deal that
+  will not come) and before the first hand. After a hand the sentence is the line under the winner's
+  banner, the last thing the banner's plan places, and on a phone a result leaves a pill that long
+  no room between the side seats. So on such a table `stage.waitingBannerPlan` plans it: the
+  result's own plan where that has the line; else the banner and the line clear of the table alone
+  (the pots and the "+N" go within a second or two, the sentence stays as long as the table waits);
+  else the banner where it was and the line in a place of its own, wrapped to four lines at most
+  (`BannerPlan.wraps`, drawn in the compact banner's padding), clear of the table alone too: on the
+  felt inside its rail where the felt has room for it, else beside the felt, as a banner may stand,
+  its top tried a pixel at a time from the place under the banner, clear of that place first and
+  then across it. That is the felt's best and not a promise: `stage.test` holds it a place at a
+  table of five, seven or eight on a 375 × 667 phone whoever is seated, after a fold and after a
+  showdown with every hand up, and, sampled where it has none, no such step with room by a search of
+  the test's own; where a smaller screen meets a larger table some seatings still have none, the
+  felt saying nothing after a hand there, as for every line with no room. Two one-off sweeps count
+  them (a hand of four on three boards, tables of two to nine, every set of seats taken and every
+  seated viewer, after a fold and after a showdown: one with one winner or two and their "+N", one
+  with a winner a board, a "+N" each and every hand up), the worse of the two here: on an upright
+  phone none at 390 px, none up to a table of eight at 375 px and just over a third at most at nine,
+  and at 320 px none up to a table of four, under one in fifteen at five or six and up to four in
+  five from seven; on a phone on its side none up to a table of seven but at 568 × 320, where from
+  five it is over three in four (at seven every one), and from eight up to a seventh at 844 × 390
+  and up to nearly all at 667 × 375 and 640 × 360. The host's pick of a game dealt here, in the
+  drawer, plays on from the next deal; `qa-poker-night-modes` holds the note in a browser in all
+  three faces, at 1440 px and on a 375 px phone, after a fold and after a showdown, and the pick.

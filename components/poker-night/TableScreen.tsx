@@ -16,9 +16,9 @@
 // every plate, turned-up hand (as many cards as the game's hands hold: four in PLO), the dealer
 // button, the board, the pots paying out and the winners' "+N" — under the banner when they fit
 // together, else apart. On a table set to a game this build does not deal that line is the felt's
-// word on why no hand comes, and lib/poker-night/stage.waitingBannerPlan finds it a place where the
-// result's own plan has none: with the banner clear of the table alone, else wrapped in a place of
-// its own. Between hands, when the host picked another game, the countdown says it ("Next
+// word on why no hand comes, and lib/poker-night/stage.waitingBannerPlan looks for its place where
+// the result's own plan has none: with the banner clear of the table alone, else wrapped in a place
+// of its own. Between hands, when the host picked another game, the countdown says it ("Next
 // hand: PLO, in 4 s"); before the first hand the felt prints the game under the table's name. In
 // Triple T's throw-away the middle of the felt, where the board's cards will come, counts the throws
 // with its seconds ("Everyone throws away one card · 3 of 5 done · 12 s"). The room's root carries the looks' ids
@@ -275,8 +275,9 @@ const TableScreen = () => {
         const seen = {open, shown, button: hand?.button ?? null, handSize, pots: pots?.pills ?? [], pops: popsOf(popsKey)};
         // A table set to a game this build does not deal waits for its host's pick long after the
         // pots and the "+N" have gone, the result still on the felt and its line (centreNote's) the
-        // felt's only word on why no hand comes: stage.waitingBannerPlan gives that line a place
-        // wherever the table has one — wrapped, in one of its own, where it fits no other way.
+        // felt's only word on why no hand comes: stage.waitingBannerPlan looks further for that
+        // line's place than the result's plan does — with the banner clear of the table alone, then
+        // wrapped in a place of its own — and a line it finds no room for is not drawn.
         return line === NOT_DEALT ? waitingBannerPlan(stage, text, seen) : resultBannerPlan(stage, text, seen);
     }, [stage, hand, look, lines, line, table.seats, mySeat, pots, popsKey, shownKey, handSize]);
     const tableVars = stage ? ({'--pn-plate-w': `${stage.plateSize.w}px`, '--pn-plate-h': `${stage.plateSize.h}px`, '--pn-button': `${stage.buttonSize}px`} as CSSProperties) : undefined;
