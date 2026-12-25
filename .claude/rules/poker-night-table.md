@@ -71,8 +71,8 @@ Part 2 of 4: the rest is `.claude/rules/poker-night.md`, `.claude/rules/poker-ni
   `{name: 'nudge', data: {nudge}}` (`realtime.publishNudge`) when a commit nudged them; the feed
   (`FeedState.nudge`/`knownNudge`, `isBehind`) reads their view then, and `needsPrivate` also asks
   for it as the hand they were dealt completes (who they may ask). `isWire` takes version 2 only
-  and `http.PN_PROTOCOL` is 2, so a page left open across the deploy reloads. The QA seam: a dev
-  server with
+  and `http.PN_PROTOCOL` is 2; a deploy that moves either reloads the pages left open across it;
+  state version 3 moved neither. The QA seam: a dev server with
   `NEXT_PUBLIC_PN_RT_FAKE=1` (run.sh only) lets a page that defines `window.__PN_RT_FAKE__` take its
   messages from it — `qa-poker-night`'s relay builds them with `wireOfRoom` from Mongo and delivers
   them held back, out of order and twice; a production build compiles the seam out.

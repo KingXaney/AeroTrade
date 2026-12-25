@@ -33,6 +33,9 @@ export type BetLine = {seat: number; amount: number};
 // (lib/poker-night/variants.readShown) and its value there (none before the flop); for each part of
 // its game's pot, what it plays for that part and the board that made it (`parts`, none before the
 // flop: what a win names its winner's hand from); winner when any pot paid it.
+// `values` is set and no code but the tests reads it any more: the announcer named a winner's hand
+// from it, board by board, until a pot was paid in parts, and names it from `parts` now
+// (lib/poker-night/announce). It goes with the next change to this event.
 export type RevealedHand = {seat: number; cards: Card[]; best: Card[][]; values: (number | null)[]; parts: PartRead[]; winner: boolean};
 
 // One part of one pot as it pays out: pot 0 is the main pot, 1 the first side pot; `part` is the
@@ -83,6 +86,10 @@ export type TableEvent =
     // boards the hand ran; a count and no more: what a part is told by, the part says itself). totals
     // is what each winner took across them; uncontested when everyone else folded; revealMs, how long
     // the result shows before the next deal may come, which the pay-out keeps within.
+    // The count `parts` is set and no code but the tests reads it: under the name it had while every
+    // part was a board, `boards`, the announcer and the choreography took more than one of it for a
+    // pot paid board by board (a line a board, a flight to each board's numeral), and both read each
+    // part's `onBoard` now. It goes with the next change to this event.
     | (Base & {kind: 'win'; pots: PotPayout[]; parts: number; totals: {seat: number; amount: number}[]; uncontested: boolean; big: boolean; fresh: boolean; revealMs: number})
     // A player on the clock.
     | (Base & {kind: 'turn'; seat: number; turn: number; mine: boolean})

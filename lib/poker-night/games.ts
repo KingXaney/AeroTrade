@@ -1,8 +1,13 @@
 // The games poker night knows, as one table: what each deals and holds, how a hand is made, the
 // limit it bets, the boards it runs, how its pot is paid, the step a hand takes besides its betting,
 // the cards a deal keeps back and the seats. Data and types, with the few readers that only read
-// it. Pure and client-safe; it loads nothing at run time, so lib/poker-night/config — and through
-// it everything else — may read it.
+// it, and frozen whole. Pure and client-safe; it loads nothing at run time, so
+// lib/poker-night/config — and through it everything else — may read it.
+//
+// Every column moves a reader but the last. The seats a row names are what the config's check takes
+// for that game, which games.test.ts holds; nothing else reads them yet: the lobby's form offers
+// the table's seat counts under every game, and a host changes the game on the seats the table
+// has. A form that follows the game comes with the first game that seats fewer.
 //
 // This is the one place a game is told from another by its id, and it does that by its keys alone.
 // Everything else reads the property it depends on — GAMES[variant].limit, .handRule, .boards —
@@ -41,6 +46,8 @@ export type GameRules = {
     readonly parts: readonly PartRule[];
     readonly step: ExtraStep | null;
     readonly keptBack: number; // the cards a deal sets aside, beyond the hands and the boards
+    // The seats a table of it may have: what the config's check takes for the game, which
+    // games.test.ts holds. Nothing else reads them yet.
     readonly seats: {readonly min: number; readonly max: number};
 };
 
@@ -62,6 +69,14 @@ export const GAMES: Readonly<Record<Variant, GameRules>> = {
         parts: ['any-board'], step: null, keptBack: 0, seats: {min: 2, max: 9},
     },
 };
+
+// Frozen whole — the table, every row and what a row holds: its boards, its parts, its seats — as
+// config.ENABLED is, so no reader can change a game for the others: a write to any of it throws.
+const freezeWhole = (value: object): void => {
+    for (const inner of Object.values(value)) if (typeof inner === 'object' && inner !== null) freezeWhole(inner);
+    Object.freeze(value);
+};
+freezeWhole(GAMES);
 
 // The one rule for a board count: the boards a table of this game runs when asked for `asked` — a
 // count outside the game's range becomes the nearest in it. The config's merge and its check, the

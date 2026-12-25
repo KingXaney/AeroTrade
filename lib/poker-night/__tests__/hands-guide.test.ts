@@ -1,12 +1,14 @@
 // The Hands guide's examples (lib/poker-night/hands-guide.ts), held to the evaluator: each example is
 // the hand its slot names, strongest first, with exactly the cards that make it lifted, and the kicker
-// pair is separated by its first kicker alone.
+// pair is separated by its first kicker alone. And its games, held to the games the forms offer: a
+// game opened with no section of the guide fails here.
 
 import {describe, expect, it} from 'vitest';
 import {rankOf, type Card} from '@/lib/poker/cards';
 import {categoryOf, evaluateCards} from '@/lib/poker/evaluator';
 import {describeHand, isRoyal} from '@/lib/poker-night/hand-name';
 import {cardsThatMake, GUIDE_GAMES, guideGameOf, guideGames, HANDS_TERMS, KICKER_EXAMPLE, PLO_EXAMPLE, RANKING_EXAMPLES, RANKING_SLOTS, SLOT_CATEGORY} from '@/lib/poker-night/hands-guide';
+import {GAME_CHOICES} from '@/lib/poker-night/lobby';
 import {handValue} from '@/lib/poker-night/variants';
 import {HANDS_COPY} from '@/lib/learn/copy/poker-night';
 import {isGlossaryKey} from '@/lib/learn/glossary';
@@ -99,6 +101,13 @@ describe('the games', () => {
         expect(guideGames('triple-t')).toEqual({here: GUIDE_GAMES[2], others: [GUIDE_GAMES[0], GUIDE_GAMES[1]]});
         expect(GUIDE_GAMES.map((game) => game.anchor)).toEqual(['texas-holdem', 'plo', 'triple-t']);
         expect([guideGameOf('holdem'), guideGameOf('plo'), guideGameOf('triple-t'), guideGameOf('stud')]).toEqual(['holdem', 'plo', 'triple-t', null]);
+    });
+
+    it('are the games the forms offer, in their order: a game opened here has its section', () => {
+        // The guide's rows are written out and guideGameOf answers null for a game without one, so
+        // nothing else fails when a game joins what the start form and the host drawer offer
+        // (lobby.GAME_CHOICES: the ids this deploy deals) and the guide has no section for it.
+        expect(GUIDE_GAMES.map((game) => game.id)).toEqual([...GAME_CHOICES]);
     });
 
     it('show PLO\'s rule on one hand: four hearts on the board, one in hand, a pair of aces — a flush in Texas hold\'em', () => {

@@ -1,11 +1,13 @@
 // The rules table (lib/poker-night/games.ts) against the tests' own (./own-games, typed by hand):
 // a row for every id a state may name and no other, each row equal to the tests'; the row of the id
 // held back, chicken, said out in full; every row's ranges inside the table's limits and every deal
-// inside one deck, the cards kept back counted; and the one rule for a board count — a count
-// outside a game's range becomes the nearest in it — with the small readers beside it.
+// inside one deck, the cards kept back counted; the table frozen whole, and the config's card counts
+// with it; the seats a row names, which are what the config's check takes for that game; and the
+// one rule for a board count — a count outside a game's range becomes the nearest in it — with the
+// small readers beside it.
 
 import {describe, expect, it} from 'vitest';
-import {cardsNeeded, HOLE_CARDS, PLAYING_CARDS, TABLE_LIMITS, VARIANTS} from '@/lib/poker-night/config';
+import {cardsNeeded, DEFAULT_CONFIG, GameConfigSchema, HOLE_CARDS, PLAYING_CARDS, TABLE_LIMITS, VARIANTS} from '@/lib/poker-night/config';
 import {boardsFor, cardsFor, GAMES, holdsExtra, offersBoards, type GameRules} from '@/lib/poker-night/games';
 import {OWN_BOARDS, OWN_GAMES, OWN_IDS} from './own-games';
 
@@ -59,6 +61,70 @@ describe('the rules table', () => {
         // Every seat's cards and five a board, at each game's most seats and boards.
         expect(most).toEqual([2 * 9 + 5, 4 * 9 + 15, 3 * 9 + 5, 4 * 9 + 15]);
         expect(Math.max(...most)).toBeLessThanOrEqual(52);
+    });
+
+    it('is frozen whole: the table, every row, and each row\'s boards, parts and seats', () => {
+        expect(Object.isFrozen(GAMES)).toBe(true);
+        for (const id of OWN_IDS) {
+            const rules = GAMES[id];
+            expect([rules, rules.boards, rules.parts, rules.seats].map((held) => Object.isFrozen(held)), id).toEqual([true, true, true, true]);
+        }
+        // Nothing a row holds is left open, a column the table gains later included.
+        const open: string[] = [];
+        const walk = (value: unknown, path: string): void => {
+            if (typeof value !== 'object' || value === null) return;
+            if (!Object.isFrozen(value)) open.push(path);
+            for (const [key, inner] of Object.entries(value)) walk(inner, `${path}.${key}`);
+        };
+        walk(GAMES, 'GAMES');
+        expect(open).toEqual([]);
+        // So a write throws wherever it lands, and the table is what it was.
+        const writes: (() => void)[] = [
+            () => { (GAMES as Record<string, unknown>).holdem = GAMES.plo; },
+            () => { (GAMES.holdem as {dealt: number}).dealt = 4; },
+            () => { (GAMES.plo.boards as {max: number}).max = 1; },
+            () => { (GAMES.chicken.parts as string[]).push('each-board'); },
+            () => { (GAMES['triple-t'].seats as {max: number}).max = 8; },
+        ];
+        for (const write of writes) expect(write).toThrow(TypeError);
+        expect(GAMES).toEqual(OWN_GAMES);
+    });
+
+    it('keeps the config\'s card counts frozen with it', () => {
+        expect([Object.isFrozen(HOLE_CARDS), Object.isFrozen(PLAYING_CARDS)]).toEqual([true, true]);
+        expect(() => { (HOLE_CARDS as Record<string, number>).plo = 2; }).toThrow(TypeError);
+        expect(() => { (PLAYING_CARDS as Record<string, number>)['triple-t'] = 3; }).toThrow(TypeError);
+        expect([HOLE_CARDS.plo, PLAYING_CARDS['triple-t']]).toEqual([4, 2]);
+    });
+});
+
+describe('the seats a row names', () => {
+    // Every seat count the table's limits allow, and those of them inside a range.
+    const SEATS = Array.from({length: TABLE_LIMITS.seats.max - TABLE_LIMITS.seats.min + 1}, (_, i) => TABLE_LIMITS.seats.min + i);
+    const within = (range: {min: number; max: number}): number[] => SEATS.filter((seats) => seats >= range.min && seats <= range.max);
+    const takes = (id: (typeof OWN_IDS)[number], boards: number, seats: number): boolean =>
+        GameConfigSchema.safeParse({...DEFAULT_CONFIG, variant: id, boards, seats}).success;
+
+    it('are what the config\'s check takes for that game: of the table\'s seat counts, exactly the row\'s', () => {
+        expect(SEATS).toEqual([2, 3, 4, 5, 6, 7, 8, 9]);
+        for (const id of OWN_IDS) {
+            // On every board count the game runs, the rest of the config the defaults.
+            for (const boards of [...new Set(OWN_BOARDS[id])]) {
+                const taken = SEATS.filter((seats) => takes(id, boards, seats));
+                // The row the code reads and the tests' own: the check takes the seats both name,
+                // no more and no fewer. A row that seats fewer than the table fails here until the
+                // check reads it.
+                expect(taken, `${id} on ${boards}`).toEqual(within(GAMES[id].seats));
+                expect(taken, `${id} on ${boards}`).toEqual(within(OWN_GAMES[id].seats));
+                // A count outside the table's limits is no game's.
+                expect([takes(id, boards, TABLE_LIMITS.seats.min - 1), takes(id, boards, TABLE_LIMITS.seats.max + 1)], `${id} on ${boards}`).toEqual([false, false]);
+            }
+        }
+    });
+
+    it('are the table\'s own limits for every game so far, two to nine: the check has nothing else to read yet', () => {
+        expect(TABLE_LIMITS.seats).toEqual({min: 2, max: 9});
+        expect(OWN_IDS.map((id) => OWN_GAMES[id].seats)).toEqual([{min: 2, max: 9}, {min: 2, max: 9}, {min: 2, max: 9}, {min: 2, max: 9}]);
     });
 });
 

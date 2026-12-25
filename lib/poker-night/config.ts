@@ -30,10 +30,10 @@ export const ASK_ANSWERS = ['waiting', 'shown', 'everyone', 'no', 'expired'] as 
 // deals yet: it has its row, and stays out of ENABLED until a hand of it is dealt under test.
 export const VARIANTS = ['holdem', 'plo', 'triple-t', 'chicken'] as const;
 
-// The table's card counts by game: a hand deals HOLE_CARDS of its variant and plays PLAYING_CARDS
-// (Triple T throws one away before the betting).
+// The table's card counts by game, frozen as the rules table they are read off is: a hand deals
+// HOLE_CARDS of its variant and plays PLAYING_CARDS (Triple T throws one away before the betting).
 const byGame = (read: (rules: GameRules) => number): Readonly<Record<Variant, number>> =>
-    Object.fromEntries(VARIANTS.map((variant) => [variant, read(GAMES[variant])])) as Record<Variant, number>;
+    Object.freeze(Object.fromEntries(VARIANTS.map((variant) => [variant, read(GAMES[variant])])) as Record<Variant, number>);
 export const HOLE_CARDS = byGame((rules) => rules.dealt);
 export const PLAYING_CARDS = byGame((rules) => rules.held);
 

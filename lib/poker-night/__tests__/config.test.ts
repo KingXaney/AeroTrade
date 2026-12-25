@@ -1,11 +1,14 @@
-// The config's rules as version 2 sets them: every game and board count the stored shape takes,
-// what this deploy deals (ENABLED: Texas hold'em, PLO on one to three boards and Triple T — the input paths' gate alone),
-// more than one board for PLO only, every deal within one deck, a change back to a one-board game
-// that names no board count, the reveal's length, and the rebuy policy's two values. And the id held
-// back: chicken is in the list of games a stored config may name, and out of what is open, so no
-// input path takes it and nothing deals it. A board count is held to the range its game's row of the
-// rules table gives (lib/poker-night/games): chicken's is three boards and no fewer, and a change of
-// game that names no count takes the one the new game runs.
+// The config's rules as they stand at state version 3: every game the stored shape takes, each on
+// the board counts it runs; what this deploy deals (ENABLED: Texas hold'em, PLO on one to three
+// boards and Triple T — the gate of the input paths and of the deal, never of the stored shape);
+// more than one board for PLO alone of the games dealt here; every deal within one deck; a patch
+// laid over a config — a game named with no board count takes the count it runs, a count named is
+// laid on as asked and left to the check, a name that is no game is left for the check to refuse,
+// and the game and its boards stay the last two keys; the rebuy policy's two values; the
+// throw-away's clock and how long a result shows. And the id held back: chicken is in the list of
+// games a stored config may name, and out of what is open, so no input path takes it and nothing
+// deals it. A board count is held to the range its game's row of the rules table gives
+// (lib/poker-night/games): chicken's is three boards and no fewer.
 
 import {describe, expect, it} from 'vitest';
 import {
@@ -117,6 +120,26 @@ describe('the games a config names', () => {
         const asked = mergeConfig(DEFAULT_CONFIG, {variant: 'chicken', boards: 1});
         expect(asked).toMatchObject({variant: 'chicken', boards: 1});
         expect(issues(asked)).toEqual(['boards plo-only']);
+    });
+
+    it('lays a count named alone on as asked and leaves it to the check: Texas hold\'em asked for two boards is refused, never rewritten', () => {
+        // The patch names a count and no game. The merge gives a count only to a game named
+        // without one; a count a host names is theirs, and the check answers for it.
+        const two = mergeConfig(DEFAULT_CONFIG, {boards: 2});
+        expect(two).toEqual({...DEFAULT_CONFIG, boards: 2});
+        expect(checkConfig(two)).toEqual({ok: false, issues: [{path: 'boards', message: 'plo-only'}]});
+        // Three boards as two, and Triple T as Texas hold'em: a one-board game asked for more is
+        // never moved back to one.
+        expect(checkConfig(mergeConfig(DEFAULT_CONFIG, {boards: 3}))).toEqual({ok: false, issues: [{path: 'boards', message: 'plo-only'}]});
+        const tripleT: GameConfig = {...DEFAULT_CONFIG, variant: 'triple-t'};
+        expect(checkConfig(mergeConfig(tripleT, {boards: 2}))).toEqual({ok: false, issues: [{path: 'boards', message: 'plo-only'}]});
+        // Chicken asked for one board is not moved up to its three either: the stored shape's answer.
+        const chicken: GameConfig = {...DEFAULT_CONFIG, variant: 'chicken', boards: 3};
+        expect(mergeConfig(chicken, {boards: 1})).toEqual({...chicken, boards: 1});
+        expect(checkConfig(mergeConfig(chicken, {boards: 1}))).toEqual({ok: false, issues: [{path: 'boards', message: 'plo-only'}]});
+        // And a count PLO runs is taken as asked.
+        const plo: GameConfig = {...DEFAULT_CONFIG, variant: 'plo', boards: 3};
+        expect(checkConfig(mergeConfig(plo, {boards: 2}))).toEqual({ok: true, config: {...plo, boards: 2}});
     });
 
     it('leaves a name that is no game for the check to refuse: the merge has no boards to give it, and does not throw', () => {

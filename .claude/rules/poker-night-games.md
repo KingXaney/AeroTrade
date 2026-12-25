@@ -24,11 +24,17 @@ Part 4 of 4: the rest is `.claude/rules/poker-night.md`, `.claude/rules/poker-ni
   runs as a range (PLO one to three, `chicken` three, the others one), the pot's parts in the order
   they are paid ('each-board': a part a board; 'any-board': one part, to the strongest hand on any
   board), the extra step (none, or Triple T's 'throw-away' before the betting), the cards a deal
-  keeps back and the seats. The file is data, types and the readers that only read it (`boardsFor`,
-  `offersBoards`, `holdsExtra`, `cardsFor`): pure, client-safe and importing types alone, so
-  `config` reads it (`HOLE_CARDS`, `PLAYING_CARDS`, `cardsNeeded`) and it never reads `config`. A
-  later game is one more row; a part kind, a step or a count the columns do not hold yet lands with
-  that row, in its type. The design is `docs/specs/2026-12-22-poker-night-chicken-and-drawmaha.md`.
+  keeps back and the seats. The seats a row names are what the config's check takes for that game,
+  which `games.test` holds; nothing else reads them yet (the lobby's form offers the table's seat
+  counts under every game, and a host changes the game on the seats the table has; a form that
+  follows the game comes with the first game that seats fewer). The file is data, types and the
+  readers that only read it (`boardsFor`, `offersBoards`, `holdsExtra`, `cardsFor`): pure,
+  client-safe and importing types alone, so `config` reads it (`HOLE_CARDS`, `PLAYING_CARDS`,
+  `cardsNeeded`) and it never reads `config`. The table is frozen whole — itself, every row, each
+  row's boards, parts and seats — and the config's two card counts with it, so no reader can change
+  a game for the others (`games.test` holds that too). A later game is one more row; a part kind, a
+  step or a count the columns do not hold yet lands with that row, in its type. The design is
+  `docs/specs/2026-12-22-poker-night-chicken-and-drawmaha.md`.
 - The table is the one place a game's id is tested, and it does that by its keys alone. Everything
   else asks for the property it depends on, never the name: `variants.limitOf` the row's limit;
   `handValue`, `bestHand` and `playsBoardFor` its hand rule (`VALUE_BY` and `BEST_BY` are keyed by
@@ -140,8 +146,10 @@ Part 4 of 4: the rest is `.claude/rules/poker-night.md`, `.claude/rules/poker-ni
   table, its names and its picker line (`MODE_COPY`), its one-tap label (`QuickStart`) and whatever
   else is keyed by `Variant` by then. A game joins `config.ENABLED` in the commit that first deals
   it under test, and not before: the engine and the clock read that list themselves (`dealable`,
-  `checkConfig`), so no test deals a game outside it, and until then every input path answers
-  'not-open', a table set to the game waits between hands and no form offers it
-  (`lobby.GAME_CHOICES` is `VARIANTS` filtered by `ENABLED`). So far that is `chicken`, shown as
-  "Chicken": PLO's cards, hand rule and limit, always three boards, one part. It has its row, and
-  nothing deals it.
+  `checkConfig`), so no test deals a game outside it, and until then every input path refuses it —
+  'not-open' on the variant, or, for a crafted config that names it on a board count outside its
+  range, 'plo-only' on the boards, the stored schema's answer coming first — a table set to the
+  game waits between hands and no form offers it (`lobby.GAME_CHOICES` is `VARIANTS` filtered by
+  `ENABLED`, and `hands-guide.test` holds the guide's games to that list, so the commit that opens
+  a game writes its section). So far that is `chicken`, shown as "Chicken": PLO's cards, hand rule
+  and limit, always three boards, one part. It has its row, and nothing deals it.
