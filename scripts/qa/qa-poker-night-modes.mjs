@@ -67,6 +67,18 @@
 // lit cards its winner's three, the hand log board by board; and the host drawer's Game back to
 // Texas hold'em, said by the countdown and a toast at the deal.
 //
+// A table left on a game this build does not deal (a rollback past a build that deals more): between
+// two hands, the next deal timed, the stored config and the hand's own game are set in Mongo to an id
+// with a row and no deal here — the host at 1440 × 900 and a guest on a 375 × 667 phone each read the
+// host drawer's own sentence for it on the felt, whole and over no plate, where a moment before the
+// felt counted down, the top bar naming the game; past the stored time and a tick no hand is dealt
+// and nothing is written; the host's pick of Texas hold'em in the drawer, by clicks, deals the next.
+// A second table holds the felt's other two faces: set to the game before its first hand, both felts
+// say the sentence where they said to wait for the host, and the host's Start deals nothing; set to
+// it while a PLO hand is played (the config alone), nothing is said until the hand is shown down on
+// three boards, this build times no deal, and both felts say the sentence beside the winner's banner
+// — on the phone too, whole and over no plate, hand turned up, board or banner.
+//
 // Batch B (P7): Triple T — the lobby's "Start Triple T", the join card's "How it plays" on Triple T;
 // at the deal every phone (390, 375 and 320 wide) holds three cards to pick from (a radio group, each
 // card 44 px or more), the confirm and the clock, the other plates three backs and "Discarding…", the
@@ -2966,6 +2978,374 @@ try {
             JSON.stringify({m: brief(hostGame), countdown, dealt: dealt2?.state.hand.variant, toast, twoCards, barBack}));
         await endTable(H);
         for (const g of guests) g.gone = true;
+    }
+
+    // ═══ a table left on a game this build does not deal: the felt says so, the host's pick plays on ═══
+    // A rollback past a build that deals more games leaves its tables as that build wrote them: the
+    // config, and the last hand, naming a game that has a row here and no deal (config.dealable; so far
+    // "chicken", shown as "Chicken": PLO's cards on three boards). Nothing here deals it, so the table
+    // is made the way it would be left: PLO on three boards, a hand won by a fold — one part in every
+    // game, so the stored result is that game's own — and then, in the results pause with the next deal
+    // timed by the table, the config and the hand's own game set to the id in Mongo (the hand's too:
+    // the top bar names the hand on the felt while there is one). The host at 1440 × 900 and Gia on a
+    // 375 × 667 phone. Before the edit both felts count down to the deal and say nothing; after it,
+    // the stored time still ahead, both say the host drawer's own sentence for the game ("That game is
+    // not open at this table yet.") and count down to nothing, the top bar naming it. The sentence at
+    // both sizes: whole (no ellipsis), inside the felt and over no plate, open seat, flag, turned-up
+    // hand, dealer button or board — no helper of this suite measures a note, so its box is measured
+    // here against the felt's (inside its rail) and what qa-poker-night's bannerClear lists. The phone
+    // is the one that holds the table screen's second plan: clear of the result's pot and "+N" as well
+    // the felt has room for the banner alone there, so the banner and the sentence go where the table
+    // alone leaves room for both (the banner over the boards, the sentence under them). Past the
+    // stored time and a tick: no hand, the table open and playing, nothing written. The host drawer's
+    // Game offers the three games this build deals, none of them chosen, and its Save says the same
+    // sentence; a click on Texas hold'em and Save, and the next hand is dealt — two cards each on one
+    // board, the note gone, every chip accounted for — folded, and the table closed by its host.
+    //
+    // A second table, the same two screens, for the felt's other two faces. Before its first hand the
+    // config is set to the id in Mongo: both felts, which said to wait for the host, say the sentence
+    // in the board's place, the top bar naming the game; the host's Start is taken and deals nothing
+    // (the table playing, no deal timed, a tick writing nothing), and the host's pick of PLO deals the
+    // first hand. While that hand is played the config alone is set to the id — the table of a host
+    // who picked the game for the next hand — and neither felt says anything; shown down by clicks on
+    // three boards, the hand is completed by this build, which times no deal, and both felts say the
+    // sentence with the result still on them: the winner's banner, the boards, a hand of four turned
+    // up. There the line under the banner is the banner plan's last word, and on the phone the result
+    // leaves a pill that long no room, so stage.waitingBannerPlan wraps it in a place of its own, on
+    // the felt where the felt has room. Once the pots and the "+N" have gone it is measured at both
+    // sizes as the first table's was, and against the banner and the hand turned up as well.
+    {
+        const {conservation} = await lib('lib/poker-night/ledger.ts');
+        const LEFT = 'chicken';
+        const notOpen = HOST_COPY.issues['not-open'];
+        await endTable(H);
+        await H.page.goto(`${BASE}/poker-night`, {waitUntil: 'load', timeout: 180000});
+        // The host's earlier tables close as their last hands run out (an idle table's clock): the lobby
+        // offers a new one once fewer than three are open.
+        for (let tries = 0; tries < 24 && !(await H.page.locator('[data-quick-start="plo"]').count()); tries++) {
+            await sleep(10000);
+            await H.page.reload({waitUntil: 'load', timeout: 180000});
+        }
+        await H.page.click('[data-quick-start="plo"]');
+        await H.page.waitForURL(/\/play\/[A-HJ-NP-Z2-9]{6}(\?.*)?$/, {timeout: 120000});
+        code = new URL(H.page.url()).pathname.split('/').pop();
+        await H.page.waitForSelector('[data-pn-drawer="invite"]', {timeout: 60000}).catch(() => {});
+        await H.page.keyboard.press('Escape');
+        H.pid = (await roomDoc()).state.hostPid;
+        const G = await newPlayer('left-Gia', PHONE(375, 667));
+        G.size = {width: 375, height: 667};
+        await sitDown(G, 'Gia');
+        // Three boards, the longest turn (no clock runs out under a measurement) and the longest results
+        // pause: the pause is the whole time the felt has to count down, be edited and be read again.
+        const set = await hostOp(H, {op: 'config', patch: {boards: 3, turnSeconds: 120, pauseSeconds: 15}});
+        const started = await hostOp(H, {op: 'start'});
+        let d = await waitDoc((x) => x.state.hand?.phase === 'betting', 30000);
+        check('a PLO table on three boards, the host at 1440 × 900 and a guest on a 375 × 667 phone: the first hand is dealt, four cards each on three boards',
+            set.status === 200 && started.status === 200 && d !== null && d.state.hand.variant === 'plo' && d.state.hand.boards.length === 3
+            && d.state.hand.seats.length === 2 && d.state.hand.seats.every((q) => q.hole.length === 4) && d.state.config.pauseSeconds === 15, `${set.status} ${started.status}`);
+        if (!d) throw new Error('the table left on another game: its first hand was never dealt');
+        const no = d.state.hand.no;
+        // The first to act folds by a click: the pot is won without a showdown, and the results pause begins.
+        const first = await nextTurn(no);
+        if (first.actor) await clickMove(first.actor, 'fold');
+        d = await waitDoc((x) => x.state.hand?.no === no && x.state.hand.phase === 'complete', 15000);
+
+        // What a felt shows: its notes, its countdowns, the top bar's game.
+        const feltOf = (q) => q.page.evaluate(() => ({
+            notes: [...document.querySelectorAll('[data-pn-note]')].map((el) => (el.textContent ?? '').trim()),
+            countdowns: document.querySelectorAll('[data-pn-next-hand]').length,
+            bar: (document.querySelector('[data-pn-mode-label]')?.textContent ?? '').trim(),
+            barId: document.querySelector('[data-pn-mode-label]')?.getAttribute('data-pn-mode-label') ?? null,
+        }));
+        const both = [H, G];
+        // Before the edit: both felts count down to the deal the table timed, and say nothing.
+        const counted = await Promise.all(both.map((q) => q.page.waitForSelector('[data-pn-next-hand]', {timeout: 8000}).then(() => true, () => false)));
+        const feltsBefore = await Promise.all(both.map(feltOf));
+        // The edit, on the very document read (its seq): the config and the hand on the felt name the game.
+        let timed = null;
+        let edited = false;
+        for (let tries = 0; tries < 5 && !edited; tries++) {
+            timed = await roomDoc();
+            edited = (await rooms.updateOne({env: ENV, code, seq: timed.seq, 'state.hand.no': no, 'state.hand.phase': 'complete'},
+                {$set: {'state.config.variant': LEFT, 'state.config.boards': 3, 'state.hand.variant': LEFT}, $inc: {seq: 1}})).modifiedCount === 1;
+        }
+        const aheadBefore = (timed?.state.nextHandAt ?? 0) - Date.now();
+        check('…the first to act folds and the table times the next deal: between the two hands both felts count down to it and say nothing, the top bar "PLO · 3 boards"',
+            d !== null && d.state.hand.result?.showdown === false && counted.every(Boolean)
+            && feltsBefore.every((m) => m.notes.length === 0 && m.countdowns === 1 && m.bar === MODE_COPY.label('plo', 3))
+            && timed?.state.config.variant === 'plo' && typeof timed.state.nextHandAt === 'number' && aheadBefore > 3000,
+            JSON.stringify({counted, felts: feltsBefore, aheadMs: aheadBefore}));
+
+        // After it, as each page's next poll brings the table: the sentence where the countdown was.
+        const said = await Promise.all(both.map((q) => q.page.waitForFunction((text) => (document.querySelector('[data-pn-note]')?.textContent ?? '').trim() === text, notOpen, {timeout: 10000})
+            .then(() => true, () => false)));
+        const felts = await Promise.all(both.map(feltOf));
+        const held = await roomDoc();
+        const ahead = (held.state.nextHandAt ?? 0) - Date.now();
+        // Mongo holds the game's id while the note shows, and the deal it timed is still ahead: no
+        // countdown is the note's doing, not the time's running out.
+        const holds = edited && held.state.config.variant === LEFT && held.state.config.boards === 3 && held.state.hand?.variant === LEFT && held.state.hand.no === no
+            && held.state.hand.phase === 'complete' && held.state.status === 'playing' && held.state.nextHandAt === timed.state.nextHandAt && ahead > 1500;
+        const saysSo = (m) => m.notes.length === 1 && m.notes[0] === notOpen && m.countdowns === 0;
+        // …and the view each page drew it from carries both: the game's id and the deal still timed, which
+        // a felt with no note would be counting down to.
+        const viewDrawn = async (q) => {
+            for (let tries = 0; tries < 20; tries++) {
+                const view = [...q.bodies].reverse().find((b) => b.body?.me && b.body.config)?.body;
+                if (view?.config.variant === LEFT) return view;
+                await sleep(100);
+            }
+            return null;
+        };
+        const views = await Promise.all(both.map(viewDrawn));
+        const carries = (view) => view !== null && view.hand?.variant === LEFT && view.nextHandAt === timed.state.nextHandAt;
+        check(`the stored game set to one this build does not deal (Mongo holds "${LEFT}" on three boards, the deal it timed still ahead): the host's felt says "${notOpen}" and counts down to nothing`,
+            holds && said[0] && saysSo(felts[0]) && carries(views[0]),
+            JSON.stringify({edited, config: [held.state.config.variant, held.state.config.boards], hand: held.state.hand?.variant, aheadMs: ahead, felt: felts[0], viewTimed: views[0]?.nextHandAt === timed.state.nextHandAt}));
+        check(`…and so does the other player's, on a ${sizeName(G.size)} phone`, holds && said[1] && saysSo(felts[1]) && carries(views[1]),
+            JSON.stringify({aheadMs: ahead, felt: felts[1], viewTimed: views[1]?.nextHandAt === timed.state.nextHandAt}));
+        check(`…the top bar names the game on both screens: "${MODE_COPY.label(LEFT, 3)}"`, felts.every((m) => m.bar === MODE_COPY.label(LEFT, 3) && m.barId === LEFT),
+            JSON.stringify(felts.map((m) => [m.bar, m.barId])));
+
+        // The sentence as drawn, against the felt (inside its rail) and everything the line under a
+        // banner keeps clear of (lib/poker-night/stage.bannerPlan): every plate and open seat's ring,
+        // every flag, turned-up hand, the dealer button and the boards' places.
+        const noteBox = (q) => q.page.evaluate(() => {
+            const rect = (el) => el.getBoundingClientRect();
+            const hit = (a, b) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
+            const note = document.querySelector('[data-pn-note]');
+            const felt = document.querySelector('[data-pn-felt-layer]');
+            const table = document.querySelector('.pn-table');
+            if (!note || !felt || !table) return null;
+            const n = rect(note);
+            const f = rect(felt);
+            const t = rect(table);
+            // The felt inside its rail (the rail is the element's border).
+            const inner = {left: f.left + felt.clientLeft, top: f.top + felt.clientTop, right: f.left + felt.clientLeft + felt.clientWidth, bottom: f.top + felt.clientTop + felt.clientHeight};
+            const inside = (r, box) => r.left >= box.left - 0.5 && r.right <= box.right + 0.5 && r.top >= box.top - 0.5 && r.bottom <= box.bottom + 0.5;
+            // The felt is a stadium: whether the note's corners are inside its rounded ends too (said, not held:
+            // the plan places the line clear of what is on the table, in the seat layer's box).
+            const radius = Math.min(inner.right - inner.left, inner.bottom - inner.top) / 2;
+            const tall = inner.bottom - inner.top >= inner.right - inner.left;
+            const a = tall ? {x: (inner.left + inner.right) / 2, y: inner.top + radius} : {x: inner.left + radius, y: (inner.top + inner.bottom) / 2};
+            const b = tall ? {x: a.x, y: inner.bottom - radius} : {x: inner.right - radius, y: a.y};
+            const reach = (x, y) => {
+                const px = Math.min(Math.max(x, Math.min(a.x, b.x)), Math.max(a.x, b.x));
+                const py = Math.min(Math.max(y, Math.min(a.y, b.y)), Math.max(a.y, b.y));
+                return Math.hypot(x - px, y - py);
+            };
+            const over = (sel) => [...document.querySelectorAll(sel)].map(rect).filter((r) => r.width > 0 && r.height > 0 && hit(n, r)).length;
+            return {
+                text: (note.textContent ?? '').trim(), box: [Math.round(n.left), Math.round(n.top), Math.round(n.width), Math.round(n.height)],
+                // Nothing cut: the pill ends its words in an ellipsis only when they are wider than it.
+                whole: n.width > 0 && n.height > 0 && note.scrollWidth <= note.clientWidth + 0.5, px: parseFloat(getComputedStyle(note).fontSize),
+                inFelt: inside(n, inner), onTable: inside(n, t), inStadium: [[n.left, n.top], [n.right, n.top], [n.left, n.bottom], [n.right, n.bottom]].every(([x, y]) => reach(x, y) <= radius + 0.5),
+                plates: over('[data-seat] .pn-plate'), openSeats: over('.pn-open-seat'), flags: over('[data-seat] .pn-plate-flag'), hands: over('[data-seat] .pn-seat-shown'),
+                dealer: over('[data-pn-dealer]'), boards: over('[data-pn-board]'), banner: over('[data-pn-banner]'),
+                // Wrapped (stage.waitingBannerPlan's place of its own) or on one line, no line cut off under it,
+                // and what is still paying out: the pots' pills and the winners' "+N", and those under it.
+                wraps: getComputedStyle(note).whiteSpace !== 'nowrap', lines: Math.round(note.clientHeight / parseFloat(getComputedStyle(note).lineHeight)),
+                tall: note.scrollHeight <= note.clientHeight + 0.5, pills: document.querySelectorAll('.pn-pot-pill').length, pots: over('.pn-pot-pill'),
+                popsDrawn: document.querySelectorAll('.pn-win-pop-text').length, pops: over('.pn-win-pop-text'),
+                handsDrawn: [...document.querySelectorAll('[data-seat] .pn-seat-shown')].map(rect).filter((r) => r.width > 0 && r.height > 0).length,
+                seats: document.querySelectorAll('[data-seat] .pn-plate').length, banners: document.querySelectorAll('[data-pn-banner]').length,
+                bannerAt: [...document.querySelectorAll('[data-pn-banner]')].map(rect).map((r) => [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)]),
+                boardsDrawn: document.querySelectorAll('[data-pn-board]').length, scroll: document.documentElement.scrollWidth - innerWidth, vw: innerWidth,
+            };
+        });
+        // Measured, and pictured, as the felt stays for as long as the table waits: the pot's pill and
+        // the winner's "+N" leave within a second or two of the fold. Gone for a whole second, since a
+        // page draws neither for a frame as a result arrives, before its payout begins.
+        const paidOut = (timeout) => async (q) => {
+            await q.page.evaluate(() => {
+                window.__pnPaidSince = null;
+            });
+            return q.page.waitForFunction(() => {
+                const now = performance.now();
+                if (document.querySelector('.pn-pot-pill, .pn-win-pop-text')) window.__pnPaidSince = null;
+                else window.__pnPaidSince ??= now;
+                return window.__pnPaidSince !== null && now - window.__pnPaidSince >= 1000;
+            }, null, {timeout}).then(() => true, () => false);
+        };
+        const paid = await Promise.all(both.map(paidOut(12000)));
+        for (const q of [G, H]) {
+            const size = q.size ?? DESKTOP.viewport;
+            const m = await noteBox(q);
+            check(`…at ${sizeName(size)} the sentence is drawn whole, inside the felt and over no plate, open seat, flag, turned-up hand, dealer button, board or banner`,
+                paid.every(Boolean) && m !== null && m.text === notOpen && m.whole && m.px >= 11 && m.inFelt && m.onTable && m.vw === size.width && m.seats === 2 && m.boardsDrawn === 3
+                && m.pills === 0 && m.popsDrawn === 0 && m.plates === 0 && m.openSeats === 0 && m.flags === 0 && m.hands === 0 && m.dealer === 0 && m.boards === 0 && m.banner === 0 && m.scroll <= 0, JSON.stringify(m));
+            await shot(q.page, `39-left-on-a-game-${q.size ? sizeFile(q.size) : '1440'}`);
+        }
+        await wording(G.page, 'the table left on a game this build does not deal', 'main, [data-pn-topbar]');
+
+        // Past the stored time, and a tick: nothing is due, so nothing is dealt and nothing written.
+        const due = held.state.nextHandAt ?? Date.now();
+        await sleep(Math.max(0, due - Date.now()) + 2500);
+        const ticked = await api(H, 'tick', {});
+        const waited = await roomDoc();
+        const feltsLater = await Promise.all(both.map(feltOf));
+        check(`past the stored time, after a tick, no hand is dealt: hand ${no} still the last in Mongo, the table open and playing, nothing written, both felts saying the same`,
+            Date.now() - due >= 2500 && ticked.status === 200 && waited.state.handNo === no && waited.state.hand?.no === no && waited.state.hand.phase === 'complete'
+            && waited.status === 'playing' && waited.state.status === 'playing' && !waited.state.closing && waited.state.config.variant === LEFT && waited.seq === held.seq
+            && feltsLater.every(saysSo), JSON.stringify({tick: ticked.status, pastMs: Date.now() - due, handNo: waited.state.handNo, status: waited.status, seq: [held.seq, waited.seq], felts: feltsLater.map((m) => m.notes)}));
+
+        // The host's way on: the drawer's Game. None of its three is the table's; Save says the felt's
+        // sentence and sends nothing; Texas hold'em picked by a click and saved.
+        await H.page.click('[data-open="host"]');
+        await H.page.click('[data-host-tab="game"]');
+        await H.page.waitForSelector('[data-pn-choice="host-game"]', {timeout: 10000});
+        const offered = await H.page.$$eval('[data-pn-choice="host-game"] [role="radio"]', (els) => els.map((el) => [el.getAttribute('data-pn-option'), el.getAttribute('aria-checked')]));
+        await H.page.click('[data-host-section="game"] [data-host-save]');
+        const saveSays = await H.page.waitForSelector('[data-host-section="game"] [role="alert"]', {timeout: 5000}).then((el) => el.textContent(), () => null);
+        const unsaved = await roomDoc();
+        await shot(H.page, '39-left-on-a-game-host-save-1440');
+        await H.page.click('[data-pn-choice="host-game"] [data-pn-option="holdem"]');
+        await H.page.click('[data-host-section="game"] [data-host-save]');
+        const back = await waitDoc((x) => x.state.config.variant === 'holdem', 10000);
+        await H.page.keyboard.press('Escape');
+        check('the host drawer\'s Game offers the three games this build deals, none of them chosen, and its Save says the felt\'s sentence and writes nothing; Texas hold\'em picked by a click and saved: the config in Mongo is Texas hold\'em on one board',
+            JSON.stringify(offered) === JSON.stringify([['holdem', 'false'], ['plo', 'false'], ['triple-t', 'false']]) && (saveSays ?? '').trim() === notOpen
+            && unsaved.seq === waited.seq && unsaved.state.config.variant === LEFT && back !== null && back.state.config.boards === 1 && back.state.handNo === no,
+            JSON.stringify({offered, saveSays, config: back && [back.state.config.variant, back.state.config.boards]}));
+        // The table plays on: the deal the save timed, on the pages' own ticks.
+        const dealt = await waitDoc((x) => x.state.hand?.no === no + 1 && x.state.hand.phase === 'betting', 30000);
+        const playsOn = await Promise.all(both.map((q) => q.page.waitForFunction(() => !document.querySelector('[data-pn-note]')
+            && document.querySelectorAll('[data-pn-dock] .pn-hole[data-count="2"] .pn-card').length === 2, null, {timeout: 20000}).then(() => true, () => false)));
+        const feltsOn = await Promise.all(both.map(feltOf));
+        check('…and the next hand is dealt: the hand number moved by one, two cards each on one board, the note gone from both felts, the top bar "Texas hold\'em", chips conserved',
+            dealt !== null && dealt.state.handNo === no + 1 && dealt.state.hand.variant === 'holdem' && dealt.state.hand.boards.length === 1 && dealt.state.hand.seats.length === 2
+            && dealt.state.hand.seats.every((q) => q.hole.length === 2) && playsOn.every(Boolean)
+            && feltsOn.every((m) => m.notes.length === 0 && m.bar === MODE_COPY.label('holdem', 1)) && conservation(dealt.state).ok,
+            JSON.stringify({hand: dealt && [dealt.state.handNo, dealt.state.hand.variant, dealt.state.hand.boards.length], playsOn, felts: feltsOn, chips: dealt && conservation(dealt.state)}));
+        await shot(G.page, `39-left-on-a-game-plays-on-${sizeFile(G.size)}`);
+
+        // Folded to its end, so the host's End closes the table at once: it holds none of the host's three.
+        if (dealt) {
+            const last = await nextTurn(no + 1);
+            if (last.actor) await clickMove(last.actor, 'fold');
+            await waitDoc((x) => x.state.hand?.no === no + 1 && x.state.hand.phase === 'complete', 15000);
+        }
+        await endTable(H);
+        const closed = await waitDoc((x) => x.status === 'closed', 10000);
+        check('…that hand folded to its end and the table ended by its host: closed, every chip cashed out', closed !== null && closed.state.handNo === no + 1
+            && conservation(closed.state).ok && conservation(closed.state).cashedOut === conservation(closed.state).bought, JSON.stringify(closed && conservation(closed.state)));
+
+        // ── a second table: before the first hand, and after a hand this build completed ──
+        await H.page.goto(`${BASE}/poker-night`, {waitUntil: 'load', timeout: 180000});
+        for (let tries = 0; tries < 24 && !(await H.page.locator('[data-quick-start="plo"]').count()); tries++) {
+            await sleep(10000);
+            await H.page.reload({waitUntil: 'load', timeout: 180000});
+        }
+        await H.page.click('[data-quick-start="plo"]');
+        await H.page.waitForURL(/\/play\/[A-HJ-NP-Z2-9]{6}(\?.*)?$/, {timeout: 120000});
+        code = new URL(H.page.url()).pathname.split('/').pop();
+        await H.page.waitForSelector('[data-pn-drawer="invite"]', {timeout: 60000}).catch(() => {});
+        await H.page.keyboard.press('Escape');
+        H.pid = (await roomDoc()).state.hostPid;
+        await sitDown(G, 'Gia');
+        const set2 = await hostOp(H, {op: 'config', patch: {boards: 3, turnSeconds: 120, pauseSeconds: 15}});
+        const says = (text, timeout = 20000) => (q) => q.page.waitForFunction((t) => (document.querySelector('[data-pn-note]')?.textContent ?? '').trim() === t, text, {timeout})
+            .then(() => true, () => false);
+        // The config alone set to the game, on the very document read (its seq), while `where` holds.
+        const leaveOn = async (where) => {
+            for (let tries = 0; tries < 5; tries++) {
+                const read = await roomDoc();
+                if ((await rooms.updateOne({env: ENV, code, seq: read.seq, ...where}, {$set: {'state.config.variant': LEFT, 'state.config.boards': 3}, $inc: {seq: 1}})).modifiedCount === 1) return true;
+            }
+            return false;
+        };
+
+        // Before the first hand: two seated, both felts say to wait for the host; then the config names the game.
+        const waitsForHost = await Promise.all(both.map(says(TABLE_COPY.waitingForHost)));
+        const leftOpen = await leaveOn({'state.status': 'open', 'state.handNo': 0});
+        const saidOpen = await Promise.all(both.map(says(notOpen)));
+        const feltsOpen = await Promise.all(both.map(feltOf));
+        const boxesOpen = await Promise.all(both.map(noteBox));
+        const heldOpen = await roomDoc();
+        check(`a second table set to "${LEFT}" before its first hand: both felts, which said "${TABLE_COPY.waitingForHost}", say "${notOpen}" in the board's place — whole, inside the felt, over no plate, open seat or flag, at ${sizeName(G.size)} too — the top bar "${MODE_COPY.label(LEFT, 3)}"`,
+            set2.status === 200 && waitsForHost.every(Boolean) && leftOpen && saidOpen.every(Boolean) && heldOpen.state.status === 'open' && heldOpen.state.handNo === 0 && heldOpen.state.hand === null
+            && heldOpen.state.config.variant === LEFT && feltsOpen.every((m) => saysSo(m) && m.bar === MODE_COPY.label(LEFT, 3) && m.barId === LEFT)
+            && boxesOpen.every((m, i) => m !== null && m.text === notOpen && m.whole && m.tall && m.px >= 11 && m.inFelt && m.onTable && m.vw === (both[i].size ?? DESKTOP.viewport).width
+                && m.seats === 2 && m.banners === 0 && m.plates === 0 && m.openSeats === 0 && m.flags === 0 && m.scroll <= 0),
+            JSON.stringify({waitsForHost, leftOpen, saidOpen, felts: feltsOpen, boxes: boxesOpen}));
+        await shot(G.page, `39-left-on-a-game-before-the-first-hand-${sizeFile(G.size)}`);
+        await wording(G.page, 'the table set, before its first hand, to a game this build does not deal', 'main, [data-pn-topbar]');
+
+        // The host's Start is taken, and deals nothing: no deal is timed, so a tick has nothing due.
+        const startedIdle = await hostOp(H, {op: 'start'});
+        const idle = await roomDoc();
+        await sleep(2500);
+        const tickedIdle = await api(H, 'tick', {});
+        const idleLater = await roomDoc();
+        const feltsIdle = await Promise.all(both.map(feltOf));
+        check('…the host\'s Start is taken and deals nothing: the table playing with no hand and no deal timed, a tick writing nothing, both felts saying the same',
+            startedIdle.status === 200 && idle.state.status === 'playing' && idle.status === 'playing' && idle.state.handNo === 0 && idle.state.hand === null && idle.state.nextHandAt === null
+            && tickedIdle.status === 200 && idleLater.seq === idle.seq && idleLater.state.hand === null && feltsIdle.every(saysSo),
+            JSON.stringify({start: startedIdle.status, tick: tickedIdle.status, status: idle.state.status, nextHandAt: idle.state.nextHandAt, seq: [idle.seq, idleLater.seq], felts: feltsIdle.map((m) => m.notes)}));
+
+        // The host's pick of a game dealt here times the deal: PLO on its three boards.
+        const picked = await hostOp(H, {op: 'config', patch: {variant: 'plo', boards: 3}});
+        let d2 = await waitDoc((x) => x.state.hand?.phase === 'betting', 30000);
+        const dealtIn = await Promise.all(both.map((q) => q.page.waitForFunction(() => !document.querySelector('[data-pn-note]')
+            && document.querySelectorAll('[data-pn-dock] .pn-hole .pn-card').length === 4, null, {timeout: 20000}).then(() => true, () => false)));
+        check('…and the host\'s pick of PLO deals the first hand: four cards each on three boards, the note gone from both felts',
+            picked.status === 200 && d2 !== null && d2.state.hand.no === 1 && d2.state.hand.variant === 'plo' && d2.state.hand.boards.length === 3 && d2.state.hand.seats.length === 2
+            && d2.state.hand.seats.every((q) => q.hole.length === 4) && dealtIn.every(Boolean), JSON.stringify({pick: picked.status, hand: d2 && [d2.state.hand.no, d2.state.hand.variant, d2.state.hand.boards.length], dealtIn}));
+        if (!d2) throw new Error('the second table left on another game: its first hand was never dealt');
+        const no2 = d2.state.hand.no;
+
+        // While that hand is played the config alone names the game: the hand keeps its own, and no
+        // felt says anything until it ends. On the flop: what each page last read, and what it shows.
+        const leftLive = await leaveOn({'state.hand.no': no2, 'state.hand.phase': 'betting'});
+        let streets = 0;
+        let midViews = null;
+        let quiet = null;
+        const shownDown = await playByClicks(no2, {
+            choose: () => 'call',
+            onStreet: async () => {
+                if (++streets !== 2) return;
+                midViews = await Promise.all(both.map(viewDrawn));
+                quiet = await Promise.all(both.map(feltOf));
+            },
+        });
+        // Completed by this build: the showdown's result, and no deal timed. Both felts say so as their
+        // next poll brings the result, the top bar still the hand's own game while it is on the felt.
+        const saidAfter = await Promise.all(both.map(says(notOpen)));
+        await Promise.all(both.map((q) => q.page.waitForSelector('.pn-banner', {timeout: 20000}).catch(() => null)));
+        const afterDoc = await roomDoc();
+        const feltsAfter = await Promise.all(both.map(feltOf));
+        check(`the config alone set to "${LEFT}" while a PLO hand is played: neither felt says anything until it ends; shown down on three boards and completed by this build as PLO's own (every pot in three parts), no deal is timed, and both felts say "${notOpen}" and count down to nothing, the top bar the hand's own "${MODE_COPY.label('plo', 3)}"`,
+            leftLive && streets >= 2 && midViews !== null && midViews.every((view) => view !== null && view.hand?.variant === 'plo' && view.hand.no === no2)
+            && quiet !== null && quiet.every((m) => m.notes.length === 0 && m.countdowns === 0 && m.bar === MODE_COPY.label('plo', 3))
+            && shownDown.state.hand.result?.showdown === true && shownDown.state.hand.result.pots.every((pot) => pot.winners.length === 3)
+            && afterDoc.state.hand?.no === no2 && afterDoc.state.hand.phase === 'complete' && afterDoc.state.hand.variant === 'plo'
+            && afterDoc.state.handNo === no2 && afterDoc.state.config.variant === LEFT && afterDoc.state.status === 'playing' && afterDoc.state.nextHandAt === null
+            && saidAfter.every(Boolean) && feltsAfter.every((m) => saysSo(m) && m.bar === MODE_COPY.label('plo', 3) && m.barId === 'plo'),
+            JSON.stringify({leftLive, streets, quiet, showdown: shownDown.state.hand.result?.showdown, parts: shownDown.state.hand.result?.pots.map((pot) => pot.winners.length), nextHandAt: afterDoc.state.nextHandAt,
+                config: afterDoc.state.config.variant, saidAfter, felts: feltsAfter}));
+
+        // The felt as it stays for as long as the table waits — the pots paid out, the "+N" risen and
+        // gone, the banner, the boards and the hand turned up still there: the sentence against all of it.
+        // Where it is drawn is the plan's to say and the cards': on one line by the banner, or wrapped in a
+        // place of its own — on the felt where the felt has room for it, else beside it — so each is said
+        // as measured, and what is held is what the plan holds everywhere: whole, on the table, over nothing.
+        const settled = await Promise.all(both.map(paidOut(30000)));
+        for (const q of [G, H]) {
+            const size = q.size ?? DESKTOP.viewport;
+            const m = await noteBox(q);
+            check(`…at ${sizeName(size)}, the result still on the felt, the sentence is drawn ${m?.wraps ? `wrapped on ${m.lines} lines in a place of its own` : 'on one line'}, ${m?.inFelt ? 'inside' : 'beside'} the felt: whole, on the table and over no plate, open seat, flag, hand turned up, dealer button, board or banner`,
+                settled.every(Boolean) && m !== null && m.text === notOpen && m.whole && m.tall && m.px >= 11 && m.onTable && m.vw === size.width && m.seats === 2 && m.boardsDrawn === 3
+                && m.banners === 1 && m.handsDrawn >= 1 && m.pills === 0 && m.popsDrawn === 0 && (m.wraps ? m.lines >= 1 && m.lines <= 4 : m.lines === 1)
+                && m.plates === 0 && m.openSeats === 0 && m.flags === 0 && m.hands === 0 && m.dealer === 0 && m.boards === 0 && m.banner === 0 && m.scroll <= 0, JSON.stringify(m));
+            await shot(q.page, `39-left-on-a-game-after-a-showdown-${q.size ? sizeFile(q.size) : '1440'}`);
+        }
+
+        // Ended by its host from there: it holds none of the host's three.
+        await endTable(H);
+        const closed2 = await waitDoc((x) => x.status === 'closed', 10000);
+        check('…and that table ended by its host as it waits: closed, every chip cashed out', closed2 !== null && closed2.state.handNo === no2
+            && conservation(closed2.state).ok && conservation(closed2.state).cashedOut === conservation(closed2.state).bought, JSON.stringify(closed2 && conservation(closed2.state)));
+        G.gone = true;
     }
 
     // ═══ Triple T (P7): the lobby's one tap, the throw-away on every phone, keys, the deadline, privacy ═══

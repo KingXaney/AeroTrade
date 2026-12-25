@@ -10,7 +10,8 @@
 // alone 1.5 s a street, a pre-action written without moving the public seq (the player on the clock
 // polls Unchanged), a timeout that waits out the slack, a repeated action id, a seat race, a
 // double-tapped and a retried join that make one guest, a rebuy, a removal and its "let back in", a
-// state a newer deploy wrote answered reload on every route, the env on every room, index and
+// state a newer deploy wrote answered reload on every route, a live table an older deploy wrote
+// (version 2) read without a write, stepped by its next move and played on, the env on every room, index and
 // counter, an unknown code costing a miss on every route, joins a locked table turns down spending
 // their addresses' join counters and never the room's, a seated player's bucket no one on their
 // address can drain, the in-memory limit on a burst of polls, and the copy behind every code the API
@@ -599,6 +600,48 @@ try {
             cleared.status === 200 && cleared.body?.me?.pre === null && cleared.body.seq === pubSeq(before) && after.seq === before.seq + 2 && pubSeq(after) === pubSeq(before),
             `${cleared.status} ${JSON.stringify(cleared.body?.me?.pre)} seq ${cleared.body?.seq} doc ${after.seq} hidden ${after.hiddenCommits}`);
     }
+    // --- a state an older deploy wrote: a table at version 2, read, stepped and played on ------------------
+    // The tables open when a deploy lands were written by the one before it. Versions 2 and 3 hold the
+    // same shape (lib/poker-night/migrate steps the number alone), so hand 1 set back to 2 in Mongo —
+    // cards out, a player on the clock — is such a table: a read answers from it and writes nothing,
+    // the next move writes the whole state under this deploy's number behind the same compare-and-set,
+    // and the hand plays on from there (to its end and the next deal: held again where hand 2 is dealt).
+    // A version that changes the stored shape wants a stored fixture here, not the number set back.
+    let steppedFrom = null;
+    {
+        const OLDER = 2;
+        const actorSeat = view.hand.actor;
+        const actor = ownerOf(view, actorSeat);
+        await editRoom({'state.v': OLDER});
+        const stored = await roomDoc();
+        const holeOf = (p) => stored.state.hand.seats.find((q) => q.pid === p.pid)?.hole;
+        const polls = [];
+        for (const p of [host, A, B]) polls.push([p, await getState(p)]);
+        check(`a state an older deploy wrote (version ${OLDER}, hand 1 live, ${actor?.name} on the clock): a poll answers 200 with the viewer's own view`,
+            OLDER < STATE_VERSION && stored.state.v === OLDER && stored.state.hand?.no === 1 && stored.state.hand.phase === 'betting' && stored.state.hand.actor === actorSeat
+            && polls.every(([p, q]) => q.status === 200 && q.body?.me?.pid === p.pid && q.body.hand?.no === 1 && q.body.hand.actor === actorSeat && q.body.turn === view.turn
+                && sameCards(q.body.me.hole, holeOf(p))),
+            `${polls.map(([p, q]) => `${p.name} ${q.status}`).join(', ')} | stored v ${stored.state.v}, this deploy writes ${STATE_VERSION}`);
+        // Immediately before the move: the document still says 2, so the write below is what moves it.
+        const before = await roomDoc();
+        check(`…and writes nothing: the document still says ${OLDER}, not a field of it moved`, before.state.v === OLDER && before.seq === stored.seq
+            && JSON.stringify(before) === JSON.stringify(stored), `v ${before.state.v}, seq ${stored.seq} → ${before.seq}`);
+        const legal = legalFor(snapshotFromView(view), actorSeat);
+        const move = legal ? checkOrCall(actor, legal) : null;
+        const offered = !!legal && !!move && (move.kind === 'check' ? legal.check === true : legal.call > 0);
+        r = move && actor ? await act(actor, view, move) : {status: 0, body: null, text: 'no move to send'};
+        const after = await roomDoc();
+        const entry = after.state.hand?.log[before.state.hand.log.length];
+        check(`…the next move by the player on the clock lands (${actor?.name}'s ${move?.kind}, one the engine offers, the document at ${OLDER} until it did) and the table moves on`,
+            before.state.v === OLDER && offered && r.status === 200 && r.body?.duplicate !== true && r.body?.hand?.no === 1
+            && entry?.[0] === actorSeat && ENTRY_KINDS[entry[1]] === move.kind && after.state.turn > before.state.turn && r.body.turn === after.state.turn
+            && after.seq === before.seq + 1, `${r.status} ${r.text.slice(0, 120)} | turn ${before.state.turn} → ${after.state.turn}, seq ${before.seq} → ${after.seq}`);
+        check(`…and that write stepped it: the document says version ${STATE_VERSION}, the table open and its hand live`,
+            after.state.v === STATE_VERSION && after.status !== 'closed' && after.state.status === 'playing' && after.state.hand?.no === 1 && after.state.hand.phase === 'betting'
+            && conservation(after.state).ok, `v ${after.state.v}, ${after.status}, hand ${after.state.hand?.no} ${after.state.hand?.phase}`);
+        if (before.state.v === OLDER && after.state.v === STATE_VERSION) steppedFrom = OLDER;
+        if (r.status === 200 && r.body?.me) view = r.body;
+    }
     const peopleBefore = (await roomDoc()).peopleV;
     view = await playHand(view, checkOrCall);
     let doc = await roomDoc();
@@ -640,6 +683,14 @@ try {
     view = await tickUntil(A, (v) => v.hand?.no === 2, {timeout: 12000});
     check('hand 2 deals itself after the pause, on a tick', view?.hand?.no === 2);
     if (!view) throw new Error('hand 2 was never dealt');
+    {
+        // The table set back to version 2 in hand 1 (above), a hand and a deal further on.
+        const dealt = await roomDoc();
+        check(`…on the table an older deploy wrote: stepped from version ${steppedFrom ?? '?'} mid-hand, hand 1 went on to its end and hand 2 is dealt, the document at version ${STATE_VERSION}, chips conserved`,
+            steppedFrom !== null && hand1.no === 1 && hand1.phase === 'complete' && dealt.state.v === STATE_VERSION && dealt.status !== 'closed'
+            && dealt.state.hand?.no === 2 && dealt.state.hand.phase === 'betting' && dealt.state.hand.seats.every((p) => p.hole.length === 2) && conservation(dealt.state).ok,
+            `v ${dealt.state.v}, hand ${dealt.state.hand?.no} ${dealt.state.hand?.phase} | ${JSON.stringify(conservation(dealt.state))}`);
+    }
     let closedAt = null;
     view = await playHand(view, (owner, legal, v) => {
         if (owner === host) return {kind: 'fold'};
@@ -883,6 +934,7 @@ try {
     check('…an unknown part: 400', r.status === 400 && r.body?.error === 'bad_request');
 
     // --- a state a newer deploy wrote -----------------------------------------------------------------------
+    // (One an older deploy wrote is held where a hand is live: hand 1, above.)
     {
         const v = (await roomDoc()).state.v;
         await editRoom({'state.v': STATE_VERSION + 1});

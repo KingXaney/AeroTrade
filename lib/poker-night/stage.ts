@@ -652,8 +652,9 @@ export type BannerVariant = 'full' | 'compact' | 'cut';
 export type BannerPiece = {x: number; top: number; width: number; height: number};
 // The plan: which banner, how many of the winners it names (the first `rows`), where it and the line
 // under it go (no line when there is none, or no room for it), and whether the cut banner says each
-// head cut short (`short`: where its room is narrower than the heads whole).
-export type BannerPlan = {variant: BannerVariant; rows: number; banner: BannerPiece; note: BannerPiece | null; clear: boolean; short: boolean};
+// head cut short (`short`: where its room is narrower than the heads whole). `wraps` is
+// waitingBannerPlan's alone: the line in a place of its own, drawn wrapped.
+export type BannerPlan = {variant: BannerVariant; rows: number; banner: BannerPiece; note: BannerPiece | null; clear: boolean; short: boolean; wraps?: boolean};
 
 // The least of a name a cut banner keeps: a letter and the ellipsis (an upper bound, in textWidth's terms).
 const NAME_LEAST = 'W…';
@@ -1073,8 +1074,10 @@ type Placed = {x: number; top: number; w: number; h: number};
 // pixel apart, both ways, the side `prefer` names first — at the x nearest the anchor's, as wide as
 // it can be there up to its widest (a narrower compact banner wraps taller, so the width settles in a
 // few steps). The cost: the gap, twice the distance across, the height wrapping added, and a pixel
-// off the preferred side. Null when no gap has room.
-const placeShape = (shape: Shape, avoid: readonly Rect[], box: Box, anchor: Anchor, prefer: 'up' | 'down' | null): Placed | null => {
+// off the preferred side. Null when no gap has room. `within` narrows the room, band by band, to the
+// span it names (the felt's, feltSpan), a band it has none for having no room.
+const placeShape = (shape: Shape, avoid: readonly Rect[], box: Box, anchor: Anchor, prefer: 'up' | 'down' | null,
+                    within?: (top: number, h: number) => Span | null): Placed | null => {
     const gapUnder = BANNER.note.gap;
     const base = shape.height(shape.widest);
     const extra = shape.note ? gapUnder + shape.note.h : 0;
@@ -1085,8 +1088,10 @@ const placeShape = (shape: Shape, avoid: readonly Rect[], box: Box, anchor: Anch
             const h = shape.height(w);
             const top = side === 'down' ? anchor.bottom + gap : anchor.top - gap - h - extra;
             if (top < 0 || top + h + extra > box.h) return;
-            const spans = freeSpans(top, h, avoid, box);
-            const under = shape.note ? centres(freeSpans(top + h + gapUnder, shape.note.h, avoid, box), shape.note.w) : null;
+            const span = within ? within(top, h + extra) : undefined;
+            if (span === null) return;
+            const spans = freeSpans(top, h, avoid, box, BANNER.clear, span);
+            const under = shape.note ? centres(freeSpans(top + h + gapUnder, shape.note.h, avoid, box, BANNER.clear, span), shape.note.w) : null;
             const room = widestIn(spans, under);
             if (room >= w) {
                 const x = nearest(under ? intersect(centres(spans, w), under) : centres(spans, w), anchor.x);
@@ -1267,6 +1272,51 @@ export const resultBannerPlan = (stage: Stage, text: BannerText, seen: BannerSee
     const busy = bannerPlan(stage, text, seen);
     if (busy.clear || ((seen.pots?.length ?? 0) === 0 && (seen.pops?.length ?? 0) === 0)) return busy;
     return bannerPlan(stage, text, {...seen, pots: [], pops: []});
+};
+
+// The line in a place of its own, wrapped: the compact banner's padding round the pill's 12-on-16
+// lines, as many as its width needs (wrappedLines, every word and space estimated no narrower than
+// drawn) and NOTE_LINES at most, as near the place under `banner` as it has room, clear of it and of
+// `avoid` — inside the span `within` names, band by band, when it names one. Null where nothing has room.
+const NOTE_LINES = 4;
+const wrappedNote = (note: string, banner: BannerPiece, avoid: readonly Rect[], box: Box, within?: (top: number, h: number) => Span | null): BannerPiece | null => {
+    const n = BANNER.note;
+    const pad = BANNER.compact.pad;
+    const chrome = 2 * (pad.x + BANNER.border);
+    const words = note.split(' ').map((word) => textWidth(word, n.px));
+    const space = textWidth(' ', n.px);
+    const lines = (w: number) => wrappedLines(words, space, Math.max(1, w - chrome));
+    const widest = Math.floor(Math.min(box.w * BANNER.capShare, BANNER.capPx, chrome + words.reduce((s, w) => s + w, 0) + space * (words.length - 1)));
+    let least = widest;
+    while (least - 1 > chrome && lines(least - 1) <= NOTE_LINES) least--;
+    const under = banner.top + banner.height + n.gap;
+    const at = placeShape({height: (w) => 2 * (pad.y + BANNER.border) + n.line * lines(w), widest, least, note: null}, [...avoid, pieceRect(banner)], box, {x: banner.x, top: under, bottom: under}, null, within);
+    return at && {x: at.x, top: at.top, width: at.w, height: at.h};
+};
+
+// The banner on a table that deals no next hand until its host picks another game
+// (components/poker-night/TableScreen: one set to a game this build does not deal). The result stays
+// on the felt for as long as the table waits, and the line under it is the felt's only word on why
+// no hand comes, so it has a place wherever one exists. resultBannerPlan's, where that has its line.
+// Else the banner and the line where the table alone leaves room for both: the pots and the "+N" are
+// gone within a second or two, and the wait is not. Else the banner where resultBannerPlan put it and
+// the line in a place of its own, wrapped (`wraps`): clear of the banner and of the table — as there,
+// not of the pots and the "+N", which may show under it for that second or two — on the felt inside
+// its rail (feltSpan) where the felt has room for it, else beside the felt, as a banner may stand. No
+// room even so, and no line, as for every line: stage.test finds it a place at a table of eight on a
+// 375 × 667 phone for all but a seating in a hundred, and where a smaller screen meets a larger table
+// some seatings still have none: on a 320 px phone from a table of five, up to four in five of them
+// from one of seven; on a phone on its side from seven, at 568 × 320 from five.
+export const waitingBannerPlan = (stage: Stage, text: BannerText, seen: BannerSeen): BannerPlan => {
+    const paying = resultBannerPlan(stage, text, seen);
+    if (text.note === null || paying.note || !paying.clear) return paying;
+    const table: BannerSeen = {...seen, pots: [], pops: []};
+    const waiting = bannerPlan(stage, text, table);
+    if (waiting.clear && waiting.note) return waiting;
+    const avoid = bannerObstacles(stage, table);
+    const note = wrappedNote(text.note, paying.banner, avoid, stage.box, (top, h) => feltSpan(stage, top, h))
+        ?? wrappedNote(text.note, paying.banner, avoid, stage.box);
+    return note ? {...paying, note, wraps: true} : paying;
 };
 
 // The offset of `from` as seen from `to`: a flight's --pn-dx / --pn-dy (an element drawn at `to`

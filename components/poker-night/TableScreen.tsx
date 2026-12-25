@@ -15,7 +15,10 @@
 // deal's countdown, the pause) go where lib/poker-night/stage.bannerPlan finds room for them, clear of
 // every plate, turned-up hand (as many cards as the game's hands hold: four in PLO), the dealer
 // button, the board, the pots paying out and the winners' "+N" — under the banner when they fit
-// together, else apart. Between hands, when the host picked another game, the countdown says it ("Next
+// together, else apart. On a table set to a game this build does not deal that line is the felt's
+// word on why no hand comes, and lib/poker-night/stage.waitingBannerPlan finds it a place where the
+// result's own plan has none: with the banner clear of the table alone, else wrapped in a place of
+// its own. Between hands, when the host picked another game, the countdown says it ("Next
 // hand: PLO, in 4 s"); before the first hand the felt prints the game under the table's name. In
 // Triple T's throw-away the middle of the felt, where the board's cards will come, counts the throws
 // with its seconds ("Everyone throws away one card · 3 of 5 done · 12 s"). The room's root carries the looks' ids
@@ -39,15 +42,15 @@ import TableFelt from "@/components/poker-night/TableFelt";
 import TableOverlays from "@/components/poker-night/TableOverlays";
 import WinnerReveal from "@/components/poker-night/WinnerReveal";
 import {useRoom, useServerNow} from "@/components/poker-night/room-controller";
-import {DISCARD_COPY, MODE_COPY, TABLE_COPY} from "@/lib/learn/copy/poker-night";
-import {HOLE_CARDS, PLAYING_CARDS} from "@/lib/poker-night/config";
+import {DISCARD_COPY, HOST_COPY, MODE_COPY, TABLE_COPY} from "@/lib/learn/copy/poker-night";
+import {dealable, HOLE_CARDS, PLAYING_CARDS} from "@/lib/poker-night/config";
 import {throwAwayCount} from "@/lib/poker-night/dock";
 import {modeChanged, modeOf, nextModeOf} from "@/lib/poker-night/variants";
 import {secondsUntil} from "@/lib/poker-night/client-clock";
 import type {Box} from "@/lib/poker-night/layout";
 import {cardBackFor, cardFaceFor, chipSetFor, resolveTableLook} from "@/lib/poker-night/looks";
 import {bannerLines, bannerShows, playerAt, resultLook, viewerSeatIn} from "@/lib/poker-night/reveal";
-import {potPlan, resultBannerPlan, stageLayout, type PotAmount, type PotNow, type PotSeen, type Stage, type WinPop} from "@/lib/poker-night/stage";
+import {potPlan, resultBannerPlan, stageLayout, waitingBannerPlan, type PotAmount, type PotNow, type PotSeen, type Stage, type WinPop} from "@/lib/poker-night/stage";
 import {cn} from "@/lib/utils";
 import type {HandView, RoomView} from "@/lib/poker-night/view-types";
 
@@ -66,16 +69,29 @@ const popsOf = (key: string): WinPop[] =>
 const ready = (table: RoomView): number =>
     table.seats.filter((s) => s !== null && s.chips + s.pendingBuy > 0 && (s.state === 'waiting' || s.state === 'in-hand' || s.state === 'all-in' || s.state === 'folded')).length;
 
-// What the middle of the felt says when no hand is being played.
-const centreNote = (table: RoomView): string | null => {
+// What the middle of the felt says when no hand is being played. `deals` is whether this build deals
+// the table's game (config.dealable of its config, the engine's own gate on the deal): a table set to
+// one it does not deal waits, its config intact, and the felt says so in the sentence the host's Save
+// gives for that game — after a hand this build completed, between two hands with the next deal
+// already timed (the countdown is drawn only under no note, so it never counts down to a deal that
+// will not come), and before the first hand. Every game this build's forms offer is dealt (Texas
+// hold'em, PLO and Triple T always are), so nothing they draw moves: the branch is for a table left
+// on a game by a build that deals more of them, after a rollback past it.
+const NOT_DEALT = HOST_COPY.issues['not-open'];
+const centreNote = (table: RoomView, deals: boolean): string | null => {
     if (table.status === 'closed') return TABLE_COPY.closed;
     if (table.closing) return TABLE_COPY.closing;
     if (table.status === 'paused') return TABLE_COPY.paused;
+    if (!deals) return NOT_DEALT;
     if (table.status === 'open') return table.seats.filter((s) => s !== null).length < 2 ? TABLE_COPY.waitingForPlayers : TABLE_COPY.waitingForHost;
     return ready(table) < 2 ? TABLE_COPY.waitingForPlayers : null;
 };
 
 const PILL = 'chrome-surface rounded-full px-3 py-0.5 text-xs text-fg-soft';
+// The pill wrapped, for a line in a place of its own (stage.waitingBannerPlan's `wraps`): its 12-on-16
+// lines in the compact banner's padding, as the plan sized it, centred, with the controls' corners — a
+// pill's round ends would cut into the first and last of three or four lines.
+const WRAPPED = cn(PILL, 'rounded-[var(--control-radius)] px-2 text-center text-balance');
 
 // The countdown to the next deal: in the middle between hands, else under the board, or where the
 // banner's plan puts it while a result shows — naming the game when the next deal changes it.
@@ -191,7 +207,8 @@ const TableScreen = () => {
     }, [yourTurn, name]);
 
     const live = !!hand && hand.phase !== 'complete';
-    const note = live ? null : centreNote(table);
+    const deals = dealable(room.config);
+    const note = live ? null : centreNote(table, deals);
     const throwAway = throwAwayCount(table);
     const nextAt = !live && table.status === 'playing' && !table.closing && table.nextHandAt !== null && note === null ? table.nextHandAt : null;
     // The cards face down before a plate: Triple T's three while they throw one away.
@@ -252,11 +269,15 @@ const TableScreen = () => {
             if (seat !== mySeat && ((v && Array.isArray(v.cards)) || [...shownKey][seat] === '1')) shown.push(seat);
         });
         const text = {winners: lines, note: line};
-        const seen = {open, shown, button: hand?.button ?? null, handSize};
         // Clear of the result's pots too, which stay on while their chips stream out, and of the
         // winners' "+N" — where that leaves room; else clear of the table alone, since both leave
         // within a second or two (stage.resultBannerPlan), never over a plate for the whole pause.
-        return resultBannerPlan(stage, text, {...seen, pots: pots?.pills ?? [], pops: popsOf(popsKey)});
+        const seen = {open, shown, button: hand?.button ?? null, handSize, pots: pots?.pills ?? [], pops: popsOf(popsKey)};
+        // A table set to a game this build does not deal waits for its host's pick long after the
+        // pots and the "+N" have gone, the result still on the felt and its line (centreNote's) the
+        // felt's only word on why no hand comes: stage.waitingBannerPlan gives that line a place
+        // wherever the table has one — wrapped, in one of its own, where it fits no other way.
+        return line === NOT_DEALT ? waitingBannerPlan(stage, text, seen) : resultBannerPlan(stage, text, seen);
     }, [stage, hand, look, lines, line, table.seats, mySeat, pots, popsKey, shownKey, handSize]);
     const tableVars = stage ? ({'--pn-plate-w': `${stage.plateSize.w}px`, '--pn-plate-h': `${stage.plateSize.h}px`, '--pn-button': `${stage.buttonSize}px`} as CSSProperties) : undefined;
 
@@ -299,7 +320,7 @@ const TableScreen = () => {
                                 {plan?.note && (
                                     <div className="pn-banner-wrap" style={{left: plan.note.x - plan.note.width / 2, top: plan.note.top, width: plan.note.width}} data-pn-banner-place="note">
                                         {note && hand
-                                            ? <p className={cn('pn-banner-note', PILL)} role="status" data-pn-note="">{note}</p>
+                                            ? <p className={plan.wraps ? WRAPPED : cn('pn-banner-note', PILL)} role="status" data-pn-note="">{note}</p>
                                             : nextAt !== null && <NextHand at={nextAt} game={changedTo} className="pn-banner-note"/>}
                                     </div>
                                 )}

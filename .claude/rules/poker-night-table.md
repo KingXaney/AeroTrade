@@ -96,7 +96,14 @@ Part 2 of 4: the rest is `.claude/rules/poker-night.md`, `.claude/rules/poker-ni
   chips; `BannerPlan.short`), never cutting inside a number or a board's name: the plan names fewer
   winners — fewer boards — before a name is cut, and then only to a letter and an ellipsis. A line
   with no room is not drawn (the top bar says a pause too), and only when no banner fits does it name
-  fewer winners. Both are drawn
+  fewer winners. One line is given more: on a table set to a game this build does not deal
+  (`.claude/rules/poker-night-games.md`), where the result stays on the felt until the host picks
+  another game and the line is the felt's word on why no hand comes, `stage.waitingBannerPlan`
+  places the banner and the line clear of the table alone where the pots and the "+N" left the
+  line no room, else the line in a place of its own, wrapped to four lines at most
+  (`BannerPlan.wraps`: the pill's lines in the compact banner's padding, `TableScreen`'s `WRAPPED`),
+  on the felt (`stage.feltSpan`) where the felt has room for it and beside the felt where it has none.
+  Both are drawn
   top-anchored in a wrap exactly the width found, never wider, from `reveal.bannerLines`' words and
   `stage.BANNER`'s sizes, which `stage.test` holds to the stylesheet and clears at 390, 375 and
   320 px phones and a 1440 px desktop for every seat count and button; `qa-poker-night` measures it
