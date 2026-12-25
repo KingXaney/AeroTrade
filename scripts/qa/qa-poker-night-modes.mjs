@@ -2896,7 +2896,9 @@ try {
             result3.showdown && result3.pots.every((pot) => pot.winners.length === 3 && pot.winners.every((w, k) => JSON.stringify(sorted(w)) === JSON.stringify(perBoard[k].winners))
                 && pot.shares.map((s) => s.reduce((x, y) => x + y, 0)).every((n, k) => n === Math.floor(pot.amount / 3) + (k < pot.amount % 3 ? 1 : 0))),
             JSON.stringify({pots: result3.pots, perBoard}));
-        await sleep(2500);
+        // A page off the turn polls every 3 s, so 2.5 s after the showdown its poll may not have brought
+        // the result yet: wait for the answer that carries it, 6 s at most, and read it as before.
+        for (let i = 0; i < 60 && !guests[0].bodies.some((b) => b.body?.hand?.no === hand3 && b.body.hand.result); i++) await sleep(100);
         // The page's paid pots: the winners alone, the shares the server's own split.
         const paid = [...guests[0].bodies].reverse().map((b) => b.body?.hand).find((h) => h?.no === hand3 && h.result)?.result?.pots ?? null;
         check('…the page is sent each pot\'s winners board by board, and pots.paidParts rebuilds the server\'s shares from them',
